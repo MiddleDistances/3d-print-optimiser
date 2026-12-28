@@ -1,0 +1,14 @@
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+.ruff_cache/
+.pytest_cache/
+.slice-cache/
+*.3mf
+*.gcode
+*.stl
+*.step
+*.dylib
+*.npz
+.env*

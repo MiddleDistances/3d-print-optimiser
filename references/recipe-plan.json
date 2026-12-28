@@ -1,0 +1,43 @@
+{
+  "purpose": "Layer study example. Match the original project first.",
+  "axes": {
+    "layer": [
+      0.2,
+      0.22,
+      0.24,
+      0.26,
+      0.28
+    ],
+    "loops": [
+      5
+    ],
+    "infill": [
+      0
+    ]
+  },
+  "baseline": {
+    "layer": 0.28,
+    "loops": 5,
+    "infill": 0
+  },
+  "structural": false,
+  "airflow": false,
+  "checks": [
+    "recipe_ok"
+  ],
+  "limits": {},
+  "budget": 5,
+  "batch": 2,
+  "patience": 2,
+  "timeout_s": 180,
+  "options": {
+    "template": "/absolute/path/to/original.3mf"
+  },
+  "match": [
+    "source_sha",
+    "slicer_version",
+    "plate",
+    "filament"
+  ],
+  "minimum_gain": 0.01
+}

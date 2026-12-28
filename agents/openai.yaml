@@ -1,0 +1,4 @@
+interface:
+  display_name: "3D Print Optimiser"
+  short_description: "Compare stiffness, filament use and print time"
+  default_prompt: "Use $3d-print-optimiser to import my printer defaults, run the four gates, and compare stiffness, material and time. Preserve fit and show the verified project without printing."

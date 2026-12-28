@@ -1,0 +1,51 @@
+{
+  "grade": "Bambu PLA Basic",
+  "polymer": "PLA",
+  "basis": "printed dense coupon proxy",
+  "source": "https://www.juntadeandalucia.es/educacion/eaprendizaje/wp-content/uploads/2026/04/L3P02-Filamentos-PLA.pdf",
+  "source_sha256": "9a15cc241c4fa0b924280bf4af55b8b3dfc35e3b2253f18e693d9c1d89db2039",
+  "test": "ISO 527 XY and Z. 100% fill, 220 C nozzle, 35 C bed, 200 mm/s, annealed and dried 55 C for 8 h. Density 1.24 g/cm3.",
+  "limitations": "Grade inferred from preset only. XY used for both in-plane directions. Shear and Poisson values borrowed from a different PLA study, Table 4. No weld law, creep, failure or service temperature qualification.",
+  "secondary_source": "https://www.mdpi.com/2504-477X/8/2/55#tbl4",
+  "cases": {
+    "nominal": [
+      2580,
+      2580,
+      2060,
+      0.32,
+      0.31,
+      0.255,
+      1019,
+      1019,
+      917
+    ],
+    "lower_moduli": [
+      2360,
+      2360,
+      1890,
+      0.32,
+      0.31,
+      0.255,
+      1019,
+      1019,
+      917
+    ],
+    "upper_moduli": [
+      2800,
+      2800,
+      2230,
+      0.32,
+      0.31,
+      0.255,
+      1019,
+      1019,
+      917
+    ]
+  },
+  "coupon_conditions": {
+    "filament_density": "1.24",
+    "nozzle_temperature": "220",
+    "textured_plate_temp": "35",
+    "sparse_infill_density": "100%"
+  }
+}
