@@ -98,3 +98,7 @@ A missing override once made Studio drop **18.18 g of supports** on reopening a 
 [Four-gate commands](references/four-gates.md) · [What we learned](references/manufacturing-findings.md) · [Setup](references/portable.md) · [Skill instructions](SKILL.md)
 
 Independent project. Bambu Studio runs locally and is not redistributed.
+
+## Let the search methods compete
+
+Give a set of legal window, pocket or infill edits to [the solver comparison CLI](references/contest.md). Try a greedy walk, beam search, NSGA-II, CMA-ES, CPPN-NEAT, a reduced SIMP model, MAP-Elites and Bayesian optimisation against seeded random search. Each sees the same control and pays for every design it queries. Compare how often each finds the best screened design within a fixed number of calls and a common CPU allowance. The live adapter runs your project checks. A replay uses previously collected evidence.
