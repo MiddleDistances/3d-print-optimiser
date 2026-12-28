@@ -30,6 +30,8 @@ For a full optimisation with editable geometry, **run a geometry comparison befo
 
 ### Choose the search
 
+For whole assemblies, movable mounts, load paths or a request to fix only named points, follow [assembly search](references/assembly-search.md) and use scripts/assembly_search.py. Regenerate the connected geometry and validate independent installed coordinates, clearances and retained contact before ranking. Show the resulting assemblies in 3D.
+
 For competing solvers, beam search, evolutionary design, CPPN-NEAT or zoned material removal studies read [competing searches](references/contest.md). Use scripts/compete.py with a trusted live adapter for a bounded spatial search or replay a complete verified grid for equal-budget benchmarking. Use this route in place of iterate.py for these studies. Preserve the four gates and check the finalists separately.
 
 For every full optimisation use references/lightweight.md and scripts/lightweight.py by default. Build and run the project adapter, including the automatic material-removal loop where geometry and evidence permit. Return lightest, fastest and balanced options or state which objectives remain unresolved. Keep specific models, measurements, file locations, prior results and machine presets in the project directory outside this skill. Never inherit another project’s inputs. For locked shapes constrain the search to permitted settings.
