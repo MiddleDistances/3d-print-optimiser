@@ -18,6 +18,22 @@ class AssemblyTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             catalogue(dict(rail=["flat", "flat"]))
 
+    def test_coupled(self):
+        base = dict(frame=["deck", "ladder"], end=["cap", "arch"])
+        opt = dict(frame="spar", end="yoke")
+        rows = catalogue(base, [opt])
+        self.assertEqual(len(rows), 5)
+        self.assertEqual(rows[-1]["choice"], dict(frame=2, end=2))
+        self.assertEqual(rows[-1]["vector"], [0, 0, 1])
+        self.assertEqual(rows[0]["vector"], [0, 0, 0])
+        for invalid in [
+            [opt, opt],
+            [dict(frame="spar")],
+            [dict(frame="deck", end="cap")],
+        ]:
+            with self.assertRaises(ValueError):
+                catalogue(base, invalid)
+
     def test_absolute(self):
         points = {"L": [-1, 0, 0], "R": [1, 0, 0]}
         self.assertTrue(datum_check(points, points, 0)[0])

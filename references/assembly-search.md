@@ -14,3 +14,9 @@ python scripts/compete.py study/plan.json results --replay study/data.json --bud
 ```
 
 Use a budget no larger than the product of the option counts. The compiler writes assemblies.json for the ID mapping and hashes it into data.json. It checks supplied evidence fields and coordinates. The project adapter owns CAD, interference, physics and manufacturing measurements.
+
+## Moving joints together
+
+If shared holes or contact patches would silently constrain a search, pass coupled=[dict(frame='spar', drive='offset')] to compile_study for the two-family example. Supply every family in each matched set. These complete alternatives append one site each after the ordinary sites. For each family, their choice indexes start immediately after its base options. The adapter can regenerate both sides of a joint from the same parameters. A matched set stays together during proposal and scoring. Never mix the resulting parts with incompatible base options.
+
+Test installation with a swept hardware solid from an accessible starting position. A seated bearing alone can miss an intervening rib. Check each solid of a multi-solid purchased assembly separately with bounding-box rejection. Preserve the rejected geometry and its reason before re-cutting. Hash and evaluate the new geometry again.

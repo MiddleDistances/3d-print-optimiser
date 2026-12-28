@@ -13,7 +13,7 @@ def digest(value):
     ).hexdigest()
 
 
-def catalogue(families):
+def catalogue(families, coupled=()):
     """Family names map to ordered options. First option is the control."""
     if not families or any(not isinstance(k, str) or not k for k in families):
         raise ValueError("Name every family")
@@ -27,17 +27,43 @@ def catalogue(families):
         ):
             raise ValueError("Each family requires unique named alternatives")
         levels.append(range(len(options)))
-    if math.prod(map(len, levels)) > 50000:
+    if math.prod(map(len, levels)) + len(coupled) > 50000:
         raise ValueError("Reduce the cross product before replay")
-    return [
+    rows = [
         dict(
             id=i,
             choice=dict(zip(families, choice)),
             parts={k: families[k][j] for k, j in zip(families, choice)},
-            vector=[int(a == j) for a, level in zip(choice, levels) for j in level[1:]],
+            vector=[int(a == j) for a, level in zip(choice, levels) for j in level[1:]]
+            + [0] * len(coupled),
         )
         for i, choice in enumerate(itertools.product(*levels))
     ]
+
+    # A matched set changes both sides of joints. Never cross it with incompatible parts.
+    seen = set()
+    for j, parts in enumerate(coupled):
+        if (
+            not isinstance(parts, dict)
+            or parts.keys() != families.keys()
+            or any(not isinstance(x, str) or not x for x in parts.values())
+            or digest(parts) in seen
+            or all(parts[k] in families[k] for k in families)
+        ):
+            raise ValueError(
+                "Each coupled option needs one distinct, complete matched set"
+            )
+        seen.add(digest(parts))
+        rows.append(
+            dict(
+                id=len(rows),
+                choice={k: len(v) + j for k, v in families.items()},
+                parts={k: parts[k] for k in families},
+                vector=[0] * (sum(map(len, levels)) - len(levels))
+                + [int(i == j) for i in range(len(coupled))],
+            )
+        )
+    return rows
 
 
 def datum_check(targets, measured, tolerance_mm):
@@ -69,10 +95,12 @@ def datum_check(targets, measured, tolerance_mm):
     return max(offsets.values()) <= tolerance_mm, offsets
 
 
-def compile_study(folder, families, targets, tolerance_mm, plan, evaluate):
+def compile_study(
+    folder, families, targets, tolerance_mm, plan, evaluate, *, coupled=()
+):
     """evaluate(candidate) returns measured centres, interface tests, metrics, artifact hashes."""
     folder = Path(folder)
-    candidates = catalogue(families)
+    candidates = catalogue(families, coupled)
     checks = list(dict.fromkeys([*plan["checks"], "datums_ok", "interfaces_ok"]))
     plan = dict(plan, points=[c["vector"] for c in candidates], checks=checks)
     from contest.engine import check, classify
