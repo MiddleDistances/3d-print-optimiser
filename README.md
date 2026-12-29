@@ -1,5 +1,9 @@
 # 3D Print Optimiser
 
+Give Codex a part, your printer settings and the job it has to do. Compare changes to the print recipe, the shape or an entire assembly before using a spool.
+
+[What does it do?](PRFAQ.md) · [Explore the subsystems](PRFAQ.md#what-runs-under-the-hood) · [See how nine search methods compete](PRFAQ.md#how-do-the-nine-search-methods-compete)
+
 **What happens if you cut the infill almost in half, put bigger holes in the floor, and spend five more minutes printing?**
 
 ![A wipe between the original and revised Mako chassis deck, rendered from actual Bambu Studio extrusion moves](media/hero.gif)
