@@ -58,6 +58,11 @@ Start wherever your job sits—from a 30-second pre-print sanity check to a mult
   $3d-print-optimiser
   Check whether my 22.0 mm bore for a 608 bearing and 3.0 mm M3 screw holes have the right PLA printed allowances on a 0.4 mm nozzle, and generate a stepped fit-test coupon STL I can print first.
   ```
+* **Size thin walls to your nozzle** (`scripts/fit.py wall-gauges` + Classic vs. Arachne)
+  ```text
+  $3d-print-optimiser
+  Compute the exact rounded-bead wall multiples for my plate.3mf (1 to 6 lines, body and first layer), flag any 1–2 line contact islands, and compare Classic vs. Arachne without widening any snap-fit flexures.
+  ```
 
 </details>
 
@@ -160,6 +165,31 @@ A 22.00 mm bearing bore passes nominal CAD interference checks and still refuses
 * **Audit CAD before slicing:** `fit.py check 22.0 bearing 608 --fit snug` flags `fail_nominal_equals_cad` immediately.
 * **Print a 15-minute gauge:** `fit.py coupon fit-608.stl --nominal 22.0 --kind bore` generates a watertight, manifold 5-step binary STL + `.coupon.json` manifest with zero CAD dependencies.
 * **Close the history loop:** Log measured time, mass, and winning fit offsets into `print-history.jsonl` via `scripts/history.py append`. Passing `--history print-history.jsonl` to `defaults.py`, `bambu.py`, and `fit.py` surfaces empirical printer+filament bias and automatically prefers observed fit offsets over published defaults.
+
+### Size walls to your nozzle (rounded-bead wall gauges)
+
+![Rounded-bead nozzle-multiple wall gauge cross-sections comparing a 1.00 mm dead-zone wall against a packed 3-line 1.187 mm wall, with 1–6 line body and layer-1 widths and the cubic flexure warning](media/wall-gauges.png)
+
+A `1.00 mm` CAD wall on a `0.4 mm` nozzle sits in the awkward dead zone between two packed lines (`0.789 mm` body / `0.957 mm` layer 1) and three packed lines (`1.187 mm` body / `1.414 mm` layer 1), leaving either a hollow centre sliver or tiny gap-fill squirts. Before sizing any free wall, rib, or clip, compute your profile's exact rounded-bead widths (`2 × outer + (n − 2) × inner − (n − 1) × h × (1 − π/4)`):
+
+```sh
+python3 -B "$S/fit.py" wall-gauges control.3mf --max-lines 6
+```
+
+**Never widen a snap-fit flexure automatically:** rectangular bending stiffness scales cubically as `t³`, so bumping a thin clip to the next line multiple can make it snap instead of bend. When Gate 1 flags narrow contact islands (`adhesion.first_layer_islands`) or `compare_arachne`, run a controlled single-variable Classic vs. Arachne comparison on the same plate before touching CAD thickness.
+
+## Built from real print failures
+
+Every automated check in this skill traces back to a failure caught across real P2S prints and studies:
+
+| Real manufacturing trap | What happened | Automated guardrail |
+|---|---|---|
+| **1 · Nozzle-multiple dead zones** | On Skip pin `#13`, a narrow rib fell between `0.957 mm` (2 lines) and `1.414 mm` (3 lines) on layer 1, dropping inner walls and thinning bed contact. | `fit.py wall-gauges` + Gate 1 `adhesion.first_layer_islands` + `compare_arachne` (with the `t³` flexure warning). |
+| **2 · Silent Studio support drop** | Reopening a patched project in Bambu Studio silently discarded **18.18 g** (~42 min) of supports because `enable_support` / `support_type` were absent from `different_settings_to_system[0]`. | Gate 3 checks `different_settings_to_system` override parity automatically before handoff. |
+| **3 · Lightning infill's `35.4 mm` roof trap** | On Brutalist XL, lightning infill saved **17.3% PLA** while jumping unsupported roof span from `5.6 mm` to **`35.4 mm`**—and hollowing at 6% infill actually *added* mass from extra internal walls. | Gate 1 `printability.py` flags unsupported ceiling spans separately from bridges, and Gate 1 slices every hollowed CAD trial against control. |
+| **4 · Same geometry trick, opposite physics** | A 45° vaulted roof won on Cassette-Punk's deep cab (**−7m 53s**, `0.0034 mm` FEA) but lost on its shallower bed; low infill + thick skins stiffened Mako's deck (**+44%**) yet backfired on shear-loaded bearing towers. | Matched controls per part class and dual-grid orthotropic FEA in Gate 2 (no universal infill or angle rules). |
+| **5 · Seated parts that can't be assembled** | In Mako 611, an intervening rib blocked 608 bearing insertion even though the seated pose had zero overlap, and cut D breached bolt holes by `0.30 mm`. | Gate 0 `scripts/assembly_checks.py` checks swept hardware insertion, hex-driver tool access, and retained seating contact lands. |
+| **6 · Split flexures under side shear** | Thickening a split snap-fit pin enough to carry side shear broke its snap compliance. | Separate load paths instead of over-thickening flexures—e.g., a through-screw for shear paired with a replaceable printed plain sleeve. |
 
 ## A seated bearing can still be impossible to install
 

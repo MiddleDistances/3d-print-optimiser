@@ -724,6 +724,69 @@
     }
     .boundary-note strong { color: var(--amber); }
 
+    /* 6 Manufacturing Traps Grid */
+    .trap-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .trap-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      border-top: 2px solid var(--border-hi);
+      transition: border-color .18s, transform .18s;
+    }
+    .trap-card:hover {
+      border-color: var(--border-hi);
+      transform: translateY(-2px);
+    }
+    .trap-card.coral { border-top-color: #ff5a5f; }
+    .trap-card.amber { border-top-color: var(--amber); }
+    .trap-card.lime { border-top-color: var(--lime); }
+    .trap-card.mint { border-top-color: var(--mint); }
+    .trap-card.blue { border-top-color: var(--blue); }
+    .trap-num {
+      font: 700 11px/1 var(--mono);
+      letter-spacing: 0.06em;
+      color: var(--dim);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .trap-metric {
+      color: #ff8084;
+      font-weight: 700;
+    }
+    .trap-card.amber .trap-metric { color: var(--amber); }
+    .trap-card.lime .trap-metric { color: var(--lime); }
+    .trap-card.mint .trap-metric { color: var(--mint); }
+    .trap-card.blue .trap-metric { color: var(--blue); }
+    .trap-card h3 {
+      margin: 2px 0 0;
+      font-size: 16px;
+      line-height: 1.3;
+    }
+    .trap-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13.5px;
+      line-height: 1.5;
+      flex: 1;
+    }
+    .trap-fix {
+      margin-top: 6px;
+      padding-top: 10px;
+      border-top: 1px solid #1b2f3d;
+      font: 600 11.5px/1.4 var(--mono);
+      color: var(--mint);
+    }
+
     footer.site-foot {
       margin-top: 56px;
       padding: 26px 0 42px;
@@ -747,7 +810,8 @@
       .hero-grid,
       .install-card,
       .fea-grid { grid-template-columns: 1fr; }
-      .bp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .bp-grid,
+      .trap-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .bp-grid .bp-wide { grid-column: span 2; }
     }
     @media (max-width: 720px) {
@@ -757,7 +821,8 @@
       .stats { grid-template-columns: 1fr; gap: 10px; }
       .media-grid,
       .prompt-grid,
-      .bp-grid { grid-template-columns: 1fr; }
+      .bp-grid,
+      .trap-grid { grid-template-columns: 1fr; }
       .bp-grid .bp-wide { grid-column: span 1; }
       .explorer-iframe { height: 920px; }
     }
@@ -778,6 +843,7 @@
         <a href="#videos">Videos</a>
         <a href="#explorer">Explorer</a>
         <a href="#blueprints">Blueprints</a>
+        <a href="#failures">6 Traps</a>
         <a href="#validation">Validation</a>
         <a href="#prompts">Prompts</a>
         <a href="#install">Install</a>
@@ -956,7 +1022,7 @@
       </div>
 
       <div class="bp-grid">
-        <button class="card bp-card bp-wide" type="button" data-lb-src="media/component-showcase.png" data-lb-title="07 / MULTI-PART COMPONENT BUILDS" data-lb-cap="Four verified workspace assemblies: Claude Flywheel Racer (26:14 bevel + 4.13× flywheel), Claude Ricochet Mini (single P2S plate + stepped spring coupon), Cassette-Punk 6×6 Pod (3 monochrome four-gate plates, 0 s supports), and Tactile Brutalist (12 tool-less snap-fit PLA parts).">
+        <button class="card bp-card" type="button" data-lb-src="media/component-showcase.png" data-lb-title="07 / MULTI-PART COMPONENT BUILDS" data-lb-cap="Four verified workspace assemblies: Claude Flywheel Racer (26:14 bevel + 4.13× flywheel), Claude Ricochet Mini (single P2S plate + stepped spring coupon), Cassette-Punk 6×6 Pod (3 monochrome four-gate plates, 0 s supports), and Tactile Brutalist (12 tool-less snap-fit PLA parts).">
           <div class="card-media">
             <img src="media/component-showcase.png" alt="Four-build technical showcase featuring Flywheel Racer, Ricochet Mini, Cassette-Punk 6x6 Pod, and Tactile Brutalist" loading="lazy">
             <span class="zoom-hint">ZOOM ⤢</span>
@@ -965,6 +1031,18 @@
             <span class="pill lime">REAL MULTI-PART BUILDS</span>
             <h3>Four-build component &amp; four-gate plate showcase</h3>
             <p>Verified CAD dimensions, pre-print fit coupons, monochrome plate totals, and Gate 2 orthotropic FEA specs.</p>
+          </div>
+        </button>
+
+        <button class="card bp-card" type="button" data-lb-src="media/wall-gauges.png" data-lb-title="05B / NOZZLE-MULTIPLE WALL GAUGES" data-lb-cap="Exact rounded-bead wall packing for a 0.4 mm nozzle (0.24 mm body / 0.20 mm layer 1): compares a 1.00 mm CAD dead-zone wall (0.21 mm void/sliver) against a 1.187 mm 3-line solid wall, with 1–6 line table and cubic t³ flexure warning.">
+          <div class="card-media">
+            <img src="media/wall-gauges.png" alt="Nozzle-multiple rounded-bead wall gauges comparing 1.00 mm dead zone against 1.187 mm 3-line packed wall" loading="lazy">
+            <span class="zoom-hint">ZOOM ⤢</span>
+          </div>
+          <div class="card-body">
+            <span class="pill lime">WALL GAUGES · fit.py</span>
+            <h3>Size walls to your nozzle—not arbitrary mm</h3>
+            <p>Exact 1–6 line packed widths for body and layer 1, avoiding 1.00 mm dead-zone voids without stiffening flexures.</p>
           </div>
         </button>
 
@@ -1018,11 +1096,66 @@
       </div>
     </section>
 
+    <!-- Built from Real Print Failures -->
+    <section class="block" id="failures">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">04 / Built from Real Print Failures</div>
+          <h2>Six manufacturing traps that shaped every gate</h2>
+          <p class="sec-desc">Every automated guard in this skill exists because a real print, slice, or CAD assembly failed in practice before we caught it.</p>
+        </div>
+      </div>
+
+      <div class="trap-grid">
+        <article class="trap-card coral">
+          <div class="trap-num"><span>TRAP 01</span><span class="trap-metric">0.957 vs 1.414 mm L1</span></div>
+          <h3>Nozzle-multiple dead zones</h3>
+          <p>A 1.00 mm CAD wall on a 0.4 mm nozzle falls between 2 packed lines (0.789 mm body / 0.957 mm L1) and 3 lines (1.187 / 1.414 mm), leaving voids or gap-fill slivers—and widening a flexure breaks its cubic <em>t</em>³ snap compliance.</p>
+          <div class="trap-fix">Guard → fit.py wall-gauges · first_layer_islands · Classic vs. Arachne</div>
+        </article>
+
+        <article class="trap-card amber">
+          <div class="trap-num"><span>TRAP 02</span><span class="trap-metric">−18.18 g / ~42 min</span></div>
+          <h3>Silent Studio support drop</h3>
+          <p>A missing override flag caused Bambu Studio to silently drop 18.18 g (~42 min) of required supports upon reopening a patched <code>.3mf</code> project—even though the CLI slice looked green.</p>
+          <div class="trap-fix">Guard → Gate 3 different_settings_to_system GUI parity check</div>
+        </article>
+
+        <article class="trap-card coral">
+          <div class="trap-num"><span>TRAP 03</span><span class="trap-metric">35.4 vs 5.6 mm roof</span></div>
+          <h3>Lightning infill’s 35.4 mm roof trap</h3>
+          <p>Cutting −17.3% PLA on Brutalist XL with lightning infill hid a 35.4 mm unsupported ceiling span (vs. 5.6 mm stock), while hollowing at 6% infill actually added mass from extra inner perimeters.</p>
+          <div class="trap-fix">Guard → Gate 1 printability.py unsupported-roof audit</div>
+        </article>
+
+        <article class="trap-card blue">
+          <div class="trap-num"><span>TRAP 04</span><span class="trap-metric">+44% deck · −towers</span></div>
+          <h3>Same trick, opposite physics</h3>
+          <p>A 45° vaulted cavity saved −7m 53s on Cassette-Punk’s deep cab yet slowed its shallow bed; low infill + thick skins stiffened Mako’s deck +44% but backfired on shear-loaded bearing towers.</p>
+          <div class="trap-fix">Guard → Test every part through Gate 1 + Gate 2 bead FEA</div>
+        </article>
+
+        <article class="trap-card lime">
+          <div class="trap-num"><span>TRAP 05</span><span class="trap-metric">0.30 mm bolt breach</span></div>
+          <h3>Seated parts that can’t be installed</h3>
+          <p>Two Mako 611 bearing cradles passed static interference checks while an intervening rib physically blocked 608 bearing insertion, and cut D breached bolt holes by 0.30 mm.</p>
+          <div class="trap-fix">Guard → assembly_checks.py swept insertion &amp; seating contacts</div>
+        </article>
+
+        <article class="trap-card mint">
+          <div class="trap-num"><span>TRAP 06</span><span class="trap-metric">shear vs. compliance</span></div>
+          <h3>Split flexures under side shear</h3>
+          <p>When a split snap-pin’s slot root cannot carry side impact loads without thickening past its snap-compliance limit, thickening the tines breaks assembly.</p>
+          <div class="trap-fix">Guard → Isolate shear with a through-screw + replaceable plain sleeve</div>
+        </article>
+      </div>
+    </section>
+
     <!-- FEA Material Data, Papers & Independent Validation -->
     <section class="block" id="validation">
       <div class="sec-head">
         <div>
-          <div class="sec-kicker">04 / FEA Material Data, Papers &amp; Independent Validation</div>
+          <div class="sec-kicker">05 / FEA Material Data, Papers &amp; Independent Validation</div>
           <h2>Inspect every orthotropic constant &amp; source</h2>
           <p class="sec-desc">Every Gate 2 orthotropic C3D8 bead solve uses published directional PLA constants and sensitivity bounds pinned in <code>references/pla-basic.json</code>.</p>
         </div>
@@ -1117,7 +1250,7 @@
     <section class="block" id="prompts">
       <div class="sec-head">
         <div>
-          <div class="sec-kicker">05 / Prompt Playbook</div>
+          <div class="sec-kicker">06 / Prompt Playbook</div>
           <h2>Copy-paste prompts by level</h2>
           <p class="sec-desc">Start with a 30-second pre-print audit or run a full multi-part assembly redesign. Every prompt maps directly to bundled scripts.</p>
         </div>
@@ -1176,6 +1309,18 @@ Slice my plate.3mf as-is with my saved Bambu settings and audit the G-code for u
           </div>
           <pre class="code">$3d-print-optimiser
 Check whether my 22.0 mm bore for a 608 bearing and 3.0 mm M3 screw holes have the right PLA printed allowances on a 0.4 mm nozzle, and generate a stepped fit-test coupon STL I can print first.</pre>
+        </div>
+
+        <div class="prompt-card">
+          <div class="prompt-top">
+            <div>
+              <div class="prompt-title">Size thin walls to your nozzle (Classic vs. Arachne)</div>
+              <div class="prompt-tool">scripts/fit.py wall-gauges plate.3mf --max-lines 6</div>
+            </div>
+            <button class="copy-btn" type="button">Copy</button>
+          </div>
+          <pre class="code">$3d-print-optimiser
+Compute the exact rounded-bead wall multiples for my plate.3mf (1 to 6 lines, body and first layer), flag any 1–2 line contact islands, and compare Classic vs. Arachne without widening any snap-fit flexures.</pre>
         </div>
       </div>
 
@@ -1284,7 +1429,7 @@ Inventory all .3mf projects in ./prints without slicing them, list the printer/f
     <section class="block" id="install">
       <div class="sec-head">
         <div>
-          <div class="sec-kicker">06 / Quick Install</div>
+          <div class="sec-kicker">07 / Quick Install</div>
           <h2>Install into Codex in 15 seconds</h2>
           <p class="sec-desc">Public repository — clone directly with <code>git</code> or <code>gh</code>, start a fresh Codex session, and invoke <code>$3d-print-optimiser</code>.</p>
         </div>

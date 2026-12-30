@@ -34,6 +34,7 @@ what it costs in grams and where the next weak point might be.
 | **Simple** | Which face should sit on the build plate? | `Inspect bracket.stl, check manifoldness, and rank print orientations for lowest overhangs and no layer-line tension along Z. Export the best oriented STL.` | `orient.py` | Manifold check, bed contact, overhang area, Z-tension risk and Z=0 STL. |
 | **Simple** | Will this 3MF fail mid-print? | `Slice plate.3mf as-is and audit the G-code for unsupported roofs, unanchored bridges, single-perimeter walls, trapped supports, aligned seams, or narrow contact.` | `bambu.py --cache .slice-cache --gcode-stats --printability` | Concrete layer/span flags and Classic vs. Arachne guidance. |
 | **Simple** | Will my bearings, screws or inserts actually fit? | `Check 22.0 mm 608 bores and M3 holes for PLA printed allowances on a 0.4 mm nozzle, and generate a 5-step fit coupon STL.` | `fit.py` | Nominal vs. printed dimensions, nominal-trap flags and watertight coupon STL. |
+| **Simple** | How thick should thin walls, ribs, or clips be for my nozzle? | `Compute the exact rounded-bead wall multiples for my plate.3mf (1–6 lines, body and layer 1), flag 1–2 line contact islands, and compare Classic vs. Arachne without widening flexures.` | `fit.py wall-gauges` / `bambu.py --printability` | Packed body & layer-1 widths, narrow bed-contact islands, and Classic vs. Arachne delta. |
 | **Simple** | Can I finish before morning without changing CAD? | `Keep the shape fixed. Try wall loops, infill, and allowed speed changes on my saved Bambu preset.` | `bambu.py --set/--object` *(run `defaults.py --stl` first for a bare STL)* | Complete plate time, grams, supports, flow limits and which limits mattered. |
 | **Intermediate** | Why did this tab snap? | `Find the weak point beside this screw under load and compare a fillet, gusset, and thicker wall.` | `relieve.py` *(editable CAD + legacy `ccx`/`gmsh`)* | Stress hotspot, repair trade-off, and whether stress shifted elsewhere. |
 | **Intermediate** | Can we cut weight or stiffen this panel? | `Compare windows, scallops, and taller ribs against stock through all four gates under this load.` | `lightweight.py` / `pipeline.py` *(editable CAD + project adapter)* | Extra perimeter time, surviving walls, dual-grid FEA deflection and layer-opening stress. |
@@ -119,6 +120,12 @@ The tested new-model setup is a P2S with a standard 0.4 mm nozzle, Bambu PLA Bas
 ## Does it need my printer login?
 
 Local slicing requires no printer login. The skill reads project settings or saved presets and works on copies. It does not sync an AMS, change your printer settings or submit a print. Keep the original CAD, machine profiles and run evidence in your project when sharing the reusable skill.
+
+## Why does wall thickness need to match my nozzle diameter?
+
+An FDM slicer deposits discrete rounded beads, not continuous CAD millimetres. On a standard `0.4 mm` P2S profile (`0.42 mm` outer wall, `0.45 mm` inner wall, `0.24 mm` body layer height; `0.50 mm × 0.20 mm` layer 1), `n` packed walls measure `2 × outer + (n − 2) × inner − (n − 1) × h × (1 − π/4)`—so two packed lines are `0.789 mm` (`0.957 mm` on layer 1) and three packed lines are `1.187 mm` (`1.414 mm` on layer 1). A `1.00 mm` CAD wall lands in the dead zone between them, leaving either a hollow sliver or tiny gap-fill squirts, and narrow necks can collapse to 1–2 lines on layer 1 (`adhesion.first_layer_islands`).
+
+Run `fit.py wall-gauges plate.3mf --max-lines 6` before sizing free walls or ribs. **Never widen a snap-fit flexure automatically** to hit the next line multiple: rectangular bending stiffness scales cubically as `t³`, so small thickness jumps can turn a flexible clip into a snapping one. Test a matched single-variable `wall_generator=arachne` slice on the same plate first.
 
 ## Where do the FEA material properties come from?
 
