@@ -1,6 +1,6 @@
 # 3D Print Optimiser | Press release and FAQ
 
-**Private preview** · [Try it in Codex](README.md#try-it-in-codex) · [What runs under the hood](#what-runs-under-the-hood) · [Meet the nine search methods](#how-do-the-nine-search-methods-compete)
+**Public release** · [Try it in Codex](README.md#try-it-in-codex) · [What runs under the hood](#what-runs-under-the-hood) · [Meet the nine search methods](#how-do-the-nine-search-methods-compete)
 
 ## The fastest print is easy to pick. Does the bearing still go in?
 

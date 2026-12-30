@@ -215,10 +215,12 @@ Open [the interactive explorer](media/explorer.html) locally in a browser (GitHu
 
 ## Try it in Codex
 
-Clone into your personal skills folder (or extract the portable `3d-print-optimiser.zip` there). If the folder already exists, preserve your changes before updating. The private preview requires repository access.
+Clone into your personal skills folder (or extract the portable `3d-print-optimiser.zip` there). If the folder already exists, preserve your changes before updating. Public repository — clone with git or gh, or download the zip directly.
 
 ```sh
 mkdir -p ~/.agents/skills
+git clone https://github.com/MiddleDistances/3d-print-optimiser.git ~/.agents/skills/3d-print-optimiser
+# or with GitHub CLI:
 gh repo clone MiddleDistances/3d-print-optimiser ~/.agents/skills/3d-print-optimiser
 ```
 
