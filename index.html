@@ -724,20 +724,30 @@
     }
     .boundary-note strong { color: var(--amber); }
 
-    /* 8 Manufacturing Traps Grid (balanced 2x4 desktop, 1-col mobile) */
+    /* 8 Manufacturing Traps Visual Grid */
+    .trap-videos {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+      margin-bottom: 24px;
+    }
     .trap-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px;
+      gap: 20px;
     }
     .trap-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 18px;
+      padding: 0;
+      overflow: hidden;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      text-align: left;
+      font: inherit;
+      color: inherit;
+      cursor: zoom-in;
       border-top: 2px solid var(--border-hi);
       transition: border-color .18s, transform .18s;
     }
@@ -750,6 +760,28 @@
     .trap-card.lime { border-top-color: var(--lime); }
     .trap-card.mint { border-top-color: var(--mint); }
     .trap-card.blue { border-top-color: var(--blue); }
+    .trap-thumb {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #070e13;
+      border-bottom: 1px solid var(--border);
+      overflow: hidden;
+      position: relative;
+    }
+    .trap-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .trap-content {
+      padding: 15px 18px 17px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex: 1;
+      width: 100%;
+    }
     .trap-num {
       font: 700 11px/1 var(--mono);
       letter-spacing: 0.06em;
@@ -768,20 +800,20 @@
     .trap-card.mint .trap-metric { color: var(--mint); }
     .trap-card.blue .trap-metric { color: var(--blue); }
     .trap-card h3 {
-      margin: 2px 0 0;
-      font-size: 16px;
+      margin: 1px 0 0;
+      font-size: 16.5px;
       line-height: 1.3;
     }
     .trap-card p {
       margin: 0;
       color: var(--muted);
       font-size: 13.5px;
-      line-height: 1.5;
+      line-height: 1.45;
       flex: 1;
     }
     .trap-fix {
-      margin-top: 6px;
-      padding-top: 10px;
+      margin-top: 5px;
+      padding-top: 9px;
       border-top: 1px solid #1b2f3d;
       font: 600 11.5px/1.4 var(--mono);
       color: var(--mint);
@@ -822,6 +854,7 @@
       .media-grid,
       .prompt-grid,
       .bp-grid,
+      .trap-videos,
       .trap-grid { grid-template-columns: 1fr; }
       .bp-grid .bp-wide { grid-column: span 1; }
       .explorer-iframe { height: 920px; }
@@ -1102,66 +1135,144 @@
         <div>
           <div class="sec-kicker">04 / Built from Real Print Failures</div>
           <h2>Eight manufacturing traps that shaped every gate</h2>
-          <p class="sec-desc">Every automated guard in this skill exists because a real print, slice, or CAD assembly failed in practice before we caught it.</p>
+          <p class="sec-desc">Every automated guard in this skill exists because a real print, slice, or CAD assembly failed first. Watch the micro-physics live or click any explainer plate to inspect full-resolution callouts.</p>
         </div>
       </div>
 
+      <!-- 2-up kinetic explainer video strip -->
+      <div class="trap-videos">
+        <article class="card">
+          <div class="card-media">
+            <video autoplay loop muted playsinline controls preload="metadata">
+              <source src="media/bead-physics.mp4" type="video/mp4">
+            </video>
+          </div>
+          <div class="card-body">
+            <span class="pill lime">KINETIC MICRO-PHYSICS</span>
+            <h3>Live Bead &amp; Bed-Seating Micro-Physics</h3>
+            <p>1.00 mm dead-zone voids snapping shut at 1.187 mm, Layer 1→2 elephant-foot daylight (−0.047 → +0.214 mm), and a 0.20 mm collar trimmed flush for 52× bed contact.</p>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-media">
+            <video autoplay loop muted playsinline controls preload="metadata">
+              <source src="media/traps-reel.mp4" type="video/mp4">
+            </video>
+          </div>
+          <div class="card-body">
+            <span class="pill mint">VISUAL SUMMARY REEL</span>
+            <h3>All 8 Real Manufacturing Traps in 20 Seconds</h3>
+            <p>Every real print failure and automated script guard back-to-back across Gate 0 orientation, Gate 1 printability, Gate 2 orthotropic FEA, and Gate 3 plate parity.</p>
+          </div>
+        </article>
+      </div>
+
+      <!-- 8 visual-first click-to-zoom trap explainer cards -->
       <div class="trap-grid">
-        <article class="trap-card coral">
-          <div class="trap-num"><span>TRAP 01</span><span class="trap-metric">0.957 vs 1.414 mm L1</span></div>
-          <h3>Nozzle-multiple dead zones</h3>
-          <p>A 1.00 mm CAD wall on a 0.4 mm nozzle falls between 2 packed lines (0.789 mm body / 0.957 mm L1) and 3 lines (1.187 / 1.414 mm), leaving voids or gap-fill slivers—and widening a flexure breaks its cubic <em>t</em>³ snap compliance.</p>
-          <div class="trap-fix">Guard → fit.py wall-gauges · first_layer_islands · Classic vs. Arachne</div>
-        </article>
+        <button class="trap-card coral" type="button" data-lb-src="media/wall-gauges.png" data-lb-title="TRAP 01 · NOZZLE-MULTIPLE WALL GAUGES" data-lb-cap="A 1.00 mm CAD wall on a 0.4 mm nozzle falls between 2 packed lines (0.789 mm body / 0.957 mm L1) and 3 lines (1.187 / 1.414 mm). Never auto-widen a flexure (stiffness scales as t³) — compare Classic vs. Arachne first.">
+          <div class="trap-thumb">
+            <img src="media/wall-gauges.png" alt="Nozzle-multiple wall gauges showing 1.00 mm dead zone vs 1.187 mm 3-line wall" loading="lazy">
+            <span class="zoom-hint">ZOOM ⤢</span>
+          </div>
+          <div class="trap-content">
+            <div class="trap-num"><span>TRAP 01</span><span class="trap-metric">0.957 vs 1.414 mm L1</span></div>
+            <h3>Nozzle-multiple dead zones</h3>
+            <p>1.00 mm walls leave hollow slivers between 2 and 3 packed beads—and widening snap flexures breaks cubic <em>t</em>³ compliance.</p>
+            <div class="trap-fix">Guard → fit.py wall-gauges · first_layer_islands · Classic vs. Arachne</div>
+          </div>
+        </button>
 
-        <article class="trap-card amber">
-          <div class="trap-num"><span>TRAP 02</span><span class="trap-metric">−18.18 g / ~42 min</span></div>
-          <h3>Silent Studio support drop</h3>
-          <p>A missing override flag caused Bambu Studio to silently drop 18.18 g (~42 min) of required supports upon reopening a patched <code>.3mf</code> project—even though the CLI slice looked green.</p>
-          <div class="trap-fix">Guard → Gate 3 different_settings_to_system GUI parity check</div>
-        </article>
+        <button class="trap-card amber" type="button" data-lb-src="media/trap-support-parity.png" data-lb-title="TRAP 02 · SILENT STUDIO SUPPORT DROP" data-lb-cap="A missing different_settings_to_system override flag made Bambu Studio silently discard 18.18 g (~42 min) of required supports on GUI reopen. Gate 3 verifies exact override metadata parity.">
+          <div class="trap-thumb">
+            <img src="media/trap-support-parity.png" alt="Visual explainer of Bambu Studio silently dropping 18.18 g of supports on reopen" loading="lazy">
+            <span class="zoom-hint">ZOOM ⤢</span>
+          </div>
+          <div class="trap-content">
+            <div class="trap-num"><span>TRAP 02</span><span class="trap-metric">−18.18 g / ~42 min</span></div>
+            <h3>Silent Studio support drop</h3>
+            <p>Missing override metadata made Studio silently discard 18.18 g (~42 min) of supports on GUI reopen despite a clean CLI slice.</p>
+            <div class="trap-fix">Guard → Gate 3 different_settings_to_system GUI parity check</div>
+          </div>
+        </button>
 
-        <article class="trap-card coral">
-          <div class="trap-num"><span>TRAP 03</span><span class="trap-metric">35.4 vs 5.6 mm roof</span></div>
-          <h3>Lightning infill’s 35.4 mm roof trap</h3>
-          <p>Cutting −17.3% PLA on Brutalist XL with lightning infill hid a 35.4 mm unsupported ceiling span (vs. 5.6 mm stock), while hollowing at 6% infill actually added mass from extra inner perimeters.</p>
-          <div class="trap-fix">Guard → Gate 1 printability.py unsupported-roof audit</div>
-        </article>
+        <button class="trap-card coral" type="button" data-lb-src="media/printability-checks.png" data-lb-title="TRAP 03 · LIGHTNING INFILL 35.4 mm ROOF TRAP" data-lb-cap="Lightning infill cut −17.3% PLA on Brutalist XL while opening a 35.4 mm unsupported ceiling span (vs. 5.6 mm stock), and hollowing at 6% infill added mass from extra inner walls.">
+          <div class="trap-thumb">
+            <img src="media/printability-checks.png" alt="Six Gate 1 printability G-code failure checks including unsupported roof spans" loading="lazy">
+            <span class="zoom-hint">ZOOM ⤢</span>
+          </div>
+          <div class="trap-content">
+            <div class="trap-num"><span>TRAP 03</span><span class="trap-metric">35.4 vs 5.6 mm roof</span></div>
+            <h3>Lightning infill’s 35.4 mm roof trap</h3>
+            <p>−17.3% PLA hid a 35.4 mm unbacked ceiling span (vs. 5.6 mm stock), while 6%-infill hollowing added mass via inner walls.</p>
+            <div class="trap-fix">Guard → Gate 1 printability.py unsupported-roof audit</div>
+          </div>
+        </button>
 
-        <article class="trap-card blue">
-          <div class="trap-num"><span>TRAP 04</span><span class="trap-metric">+44% deck · −towers</span></div>
-          <h3>Same trick, opposite physics</h3>
-          <p>A 45° vaulted cavity saved −7m 53s on Cassette-Punk’s deep cab yet slowed its shallow bed; low infill + thick skins stiffened Mako’s deck +44% but backfired on shear-loaded bearing towers.</p>
-          <div class="trap-fix">Guard → Test every part through Gate 1 + Gate 2 bead FEA</div>
-        </article>
+        <button class="trap-card blue" type="button" data-lb-src="media/trap-opposite-physics.png" data-lb-title="TRAP 04 · SAME TRICK, OPPOSITE PHYSICS" data-lb-cap="A 45° vaulted cavity saved −7m 53s on Cassette-Punk’s deep cab yet slowed its shallow bed; low infill + thick skins stiffened Mako’s bending deck +44% yet backfired on shear-loaded bearing towers.">
+          <div class="trap-thumb">
+            <img src="media/trap-opposite-physics.png" alt="Visual comparison of how the same lightweighting recipe wins on one part and backfires on another" loading="lazy">
+            <span class="zoom-hint">ZOOM ⤢</span>
+          </div>
+          <div class="trap-content">
+            <div class="trap-num"><span>TRAP 04</span><span class="trap-metric">+44% deck · −towers</span></div>
+            <h3>Same trick, opposite physics</h3>
+            <p>45° vaulting won on a deep cab (−7m 53s) but slowed a shallow bed; low infill stiffened a bending deck (+44%) but hurt shear towers.</p>
+            <div class="trap-fix">Guard → Test every part through Gate 1 + Gate 2 bead FEA</div>
+          </div>
+        </button>
 
-        <article class="trap-card lime">
-          <div class="trap-num"><span>TRAP 05</span><span class="trap-metric">0.30 mm bolt breach</span></div>
-          <h3>Seated parts that can’t be installed</h3>
-          <p>Two Mako 611 bearing cradles passed static interference checks while an intervening rib physically blocked 608 bearing insertion, and cut D breached bolt holes by 0.30 mm.</p>
-          <div class="trap-fix">Guard → assembly_checks.py swept insertion &amp; seating contacts</div>
-        </article>
+        <button class="trap-card lime" type="button" data-lb-src="media/assembly-sweeps.png" data-lb-title="TRAP 05 · SEATED PARTS THAT CAN’T BE INSTALLED" data-lb-cap="Two Mako 611 bearing cradles passed static interference checks while an intervening rib blocked 608 bearing insertion, and cut D breached bolt holes by 0.30 mm.">
+          <div class="trap-thumb">
+            <img src="media/assembly-sweeps.png" alt="Swept bearing insertion clash, hex-driver tool access, and retained seating land check" loading="lazy">
+            <span class="zoom-hint">ZOOM ⤢</span>
+          </div>
+          <div class="trap-content">
+            <div class="trap-num"><span>TRAP 05</span><span class="trap-metric">0.30 mm bolt breach</span></div>
+            <h3>Seated parts that can’t be installed</h3>
+            <p>Static overlap checks passed while an intervening rib blocked 608 bearing insertion and cut D breached bolt holes by 0.30 mm.</p>
+            <div class="trap-fix">Guard → assembly_checks.py swept insertion &amp; seating contacts</div>
+          </div>
+        </button>
 
-        <article class="trap-card mint">
-          <div class="trap-num"><span>TRAP 06</span><span class="trap-metric">shear vs. compliance</span></div>
-          <h3>Split flexures under side shear</h3>
-          <p>When a split snap-pin’s slot root cannot carry side impact loads without thickening past its snap-compliance limit, thickening the tines breaks assembly.</p>
-          <div class="trap-fix">Guard → Isolate shear with a through-screw + replaceable plain sleeve</div>
-        </article>
+        <button class="trap-card mint" type="button" data-lb-src="media/trap-split-flexure.png" data-lb-title="TRAP 06 · SPLIT FLEXURES UNDER SIDE SHEAR" data-lb-cap="When a split snap-pin’s slot root cannot carry side impact loads without thickening past its compliance limit, isolate shear with a through-screw and a replaceable printed plain sleeve.">
+          <div class="trap-thumb">
+            <img src="media/trap-split-flexure.png" alt="Split flexure snap pin cracking under side shear vs through-screw plus replaceable plain sleeve" loading="lazy">
+            <span class="zoom-hint">ZOOM ⤢</span>
+          </div>
+          <div class="trap-content">
+            <div class="trap-num"><span>TRAP 06</span><span class="trap-metric">shear vs. compliance</span></div>
+            <h3>Split flexures under side shear</h3>
+            <p>Thickening a split pin’s slot root to survive side shear breaks snap compliance—decouple load paths instead.</p>
+            <div class="trap-fix">Guard → Isolate shear with a through-screw + replaceable plain sleeve</div>
+          </div>
+        </button>
 
-        <article class="trap-card coral">
-          <div class="trap-num"><span>TRAP 07</span><span class="trap-metric">52× bed loss · −0.047 mm</span></div>
-          <h3>0.20 mm standoff &amp; L1→L2 daylight</h3>
-          <p>Two 0.20 mm screw collars cut M3 Racer’s bed contact <strong>52×</strong> (3,714 → 71.5 mm²), while elephant-foot shrinkage opened −0.047 mm of air daylight at Skip’s Layer 1→2 lip.</p>
-          <div class="trap-fix">Guard → orient.py standoff detection · printability.py first_transition_undercut</div>
-        </article>
+        <button class="trap-card coral" type="button" data-lb-src="media/trap-standoff-daylight.png" data-lb-title="TRAP 07 · 0.20 mm STANDOFF &amp; L1→L2 DAYLIGHT" data-lb-cap="Two 0.20 mm screw collars cut M3 Racer’s bed contact 52× (3,714 → 71.5 mm²), while elephant-foot compensation opened −0.047 mm of horizontal air daylight at Skip’s Layer 1→2 lip (fixed to +0.214 mm).">
+          <div class="trap-thumb">
+            <img src="media/trap-standoff-daylight.png" alt="0.20 mm standoff collar cutting bed contact 52x and Layer 1 to Layer 2 elephant-foot horizontal daylight" loading="lazy">
+            <span class="zoom-hint">ZOOM ⤢</span>
+          </div>
+          <div class="trap-content">
+            <div class="trap-num"><span>TRAP 07</span><span class="trap-metric">52× bed loss · −0.047 mm</span></div>
+            <h3>0.20 mm standoff &amp; L1→L2 daylight</h3>
+            <p>Two 0.20 mm collars cut bed contact 52× (3,714 → 71.5 mm²), and elephant-foot shrinkage opened −0.047 mm air daylight at Layer 2.</p>
+            <div class="trap-fix">Guard → orient.py standoff detection · printability.py first_transition_undercut</div>
+          </div>
+        </button>
 
-        <article class="trap-card amber">
-          <div class="trap-num"><span>TRAP 08</span><span class="trap-metric">21 mm³/s Grid → 14 / 10</span></div>
-          <h3>Mixed-scale plates &amp; crossing infill</h3>
-          <p>Printing tiny keys alongside large frames at 21 mm³/s and 270 mm/s crossing Grid infill caused rough nozzle crossings and small-part knock-offs.</p>
-          <div class="trap-fix">Guard → archive.py mixed_scale_plate · crossing_infill_high_speed · reliable.py (14 mm³/s gyroid / 10 mm³/s --precision)</div>
-        </article>
+        <button class="trap-card amber" type="button" data-lb-src="media/trap-mixed-plates.png" data-lb-title="TRAP 08 · MIXED-SCALE PLATES &amp; CROSSING INFILL" data-lb-cap="Printing tiny keys alongside large frames at 21 mm³/s and 270 mm/s crossing Grid infill caused rough nozzle crossings and failures. Split precision parts onto a 10 mm³/s plate and switch big plates to 14 mm³/s Gyroid.">
+          <div class="trap-thumb">
+            <img src="media/trap-mixed-plates.png" alt="Mixed-scale build plate and high-speed crossing Grid infill vs split reliable and precision plates" loading="lazy">
+            <span class="zoom-hint">ZOOM ⤢</span>
+          </div>
+          <div class="trap-content">
+            <div class="trap-num"><span>TRAP 08</span><span class="trap-metric">21 mm³/s Grid → 14 / 10</span></div>
+            <h3>Mixed-scale plates &amp; crossing infill</h3>
+            <p>Tiny keys sharing a plate with big frames at 21 mm³/s and 270 mm/s Grid caused rough crossings and small-part knock-offs.</p>
+            <div class="trap-fix">Guard → archive.py mixed_scale_plate · crossing_infill_high_speed · reliable.py</div>
+          </div>
+        </button>
       </div>
     </section>
 

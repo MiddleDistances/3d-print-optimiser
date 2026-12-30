@@ -185,18 +185,54 @@ python3 -B "$S/fit.py" wall-gauges control.3mf --max-lines 6
 
 ## Built from real print failures
 
-Every automated check in this skill traces back to a failure caught across real P2S prints and studies:
+![Kinetic animation of three FDM micro-physics traps: nozzle-multiple wall dead zones, Layer 1 to Layer 2 elephant-foot horizontal daylight, and a 0.20 mm standoff collar cutting bed contact 52x](media/bead-physics.gif)
 
-| Real manufacturing trap | What happened | Automated guardrail |
-|---|---|---|
-| **1 · Nozzle-multiple dead zones** | On Skip pin `#13`, a narrow rib fell between `0.957 mm` (2 lines) and `1.414 mm` (3 lines) on layer 1, dropping inner walls and thinning bed contact. | `fit.py wall-gauges` + Gate 1 `adhesion.first_layer_islands` + `compare_arachne` (with the `t³` flexure warning). |
-| **2 · Silent Studio support drop** | Reopening a patched project in Bambu Studio silently discarded **18.18 g** (~42 min) of supports because `enable_support` / `support_type` were absent from `different_settings_to_system[0]`. | Gate 3 checks `different_settings_to_system` override parity automatically before handoff. |
-| **3 · Lightning infill's `35.4 mm` roof trap** | On Brutalist XL, lightning infill saved **17.3% PLA** while jumping unsupported roof span from `5.6 mm` to **`35.4 mm`**—and hollowing at 6% infill actually *added* mass from extra internal walls. | Gate 1 `printability.py` flags unsupported ceiling spans separately from bridges, and Gate 1 slices every hollowed CAD trial against control. |
-| **4 · Same geometry trick, opposite physics** | A 45° vaulted roof won on Cassette-Punk's deep cab (**−7m 53s**, `0.0034 mm` FEA) but lost on its shallower bed; low infill + thick skins stiffened Mako's deck (**+44%**) yet backfired on shear-loaded bearing towers. | Matched controls per part class and dual-grid orthotropic FEA in Gate 2 (no universal infill or angle rules). |
-| **5 · Seated parts that can't be assembled** | In Mako 611, an intervening rib blocked 608 bearing insertion even though the seated pose had zero overlap, and cut D breached bolt holes by `0.30 mm`. | Gate 0 `scripts/assembly_checks.py` checks swept hardware insertion, hex-driver tool access, and retained seating contact lands. |
-| **6 · Split flexures under side shear** | Thickening a split snap-fit pin enough to carry side shear broke its snap compliance. | Separate load paths instead of over-thickening flexures—e.g., a through-screw for shear paired with a replaceable printed plain sleeve. |
-| **7 · `0.20 mm` standoff bosses & L1→L2 daylight** | Two `0.20 mm` screw collars cut M3 Racer's bed contact **52×** (`3,714 → 71.5 mm²`); elephant-foot shrinkage left `−0.047 mm` air daylight at Skip `#11`'s Layer 1→2 lip (fixed to `+0.214 mm` via local `0.12 mm` layers + `0.05 mm` comp). | `orient.py` `standoff_warning` flags large flat faces lifted `0.15–1.0 mm` off `Z=0`; Gate 1 `printability.py` flags `first_transition_undercut`. |
-| **8 · Mixed-scale plates & high-speed crossing infill** | Printing tiny keys (`<250 mm²`) alongside `≥10×` larger parts under fast `grid` infill (`>150 mm/s` or `>16 mm³/s`) risked rough crossings and poor small-part finish. | `archive.py` `mixed_scale_plate` warning, `printability.py` `crossing_infill_high_speed`, and `scripts/gates/reliable.py` (`14 mm³/s` `gyroid` / `10 mm³/s` `--precision`) + `bambu.py --check-reliable`. |
+Every automated check in this skill came from a real P2S failure. Watch the HD MP4s and click-to-zoom all 8 visual plates on the **[Live Showcase → Real Manufacturing Traps](https://middledistances.github.io/3d-print-optimiser/#failures)** (Traps 01, 03, and 05 also appear full-width above and below: `wall-gauges.png`, `printability-checks.png`, and `assembly-sweeps.png`).
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="media/trap-standoff-daylight.png" alt="0.20 mm standoff collars cutting M3 Racer bed contact 52x and Skip #11 Layer 1 to Layer 2 elephant-foot horizontal daylight" width="100%" /><br />
+      <strong>Trap 07 · <code>0.20 mm</code> standoff &amp; L1→L2 daylight</strong><br />
+      Two <code>0.20 mm</code> collars cut bed contact 52× (<code>3,714 → 71.5 mm²</code>); elephant-foot shrinkage opened <code>−0.047 mm</code> L1→L2 daylight (fixed to <code>+0.214 mm</code>).<br />
+      <em>Guard:</em> <code>orient.py</code> <code>standoff_warning</code> · <code>printability.py</code> <code>first_transition_undercut</code>
+    </td>
+    <td width="50%" valign="top">
+      <img src="media/trap-mixed-plates.png" alt="Mixed-scale plate combining tiny precision keys with large parts under high-speed crossing Grid infill vs. separated reliable and precision plates" width="100%" /><br />
+      <strong>Trap 08 · Mixed-scale plates &amp; crossing infill</strong><br />
+      Tiny <code>&lt;250 mm²</code> keys beside <code>≥10×</code> larger parts under fast <code>grid</code> (<code>&gt;150 mm/s</code> / <code>&gt;16 mm³/s</code>) risked rough crossings.<br />
+      <em>Guard:</em> <code>archive.py</code> <code>mixed_scale_plate</code> · <code>crossing_infill_high_speed</code> · <code>reliable.py</code> (<code>14 mm³/s</code> gyroid / <code>10 mm³/s</code> <code>--precision</code>)
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="media/trap-support-parity.png" alt="Bambu Studio silently dropping 18.18 g of supports on GUI reopen when different_settings_to_system[0] omits support flags" width="100%" /><br />
+      <strong>Trap 02 · Silent Studio support drop</strong><br />
+      Reopening a patched <code>.3mf</code> dropped <strong>18.18 g</strong> (~42 min) of supports when <code>different_settings_to_system[0]</code> omitted <code>enable_support</code> / <code>support_type</code>.<br />
+      <em>Guard:</em> Gate 3 <code>bambu.py</code> override parity check
+    </td>
+    <td width="50%" valign="top">
+      <img src="media/trap-opposite-physics.png" alt="Same geometry trick producing opposite outcomes: 45-degree vault winning on deep cab vs. losing on shallow bed, and low infill stiffening deck vs. weakening shear towers" width="100%" /><br />
+      <strong>Trap 04 · Same geometry trick, opposite physics</strong><br />
+      A 45° vault won on Cassette-Punk's deep cab (<code>−7m 53s</code>) yet lost on its shallow bed; 8% infill + thick skins stiffened Mako's deck (<code>+44%</code>) yet hurt shear-loaded towers.<br />
+      <em>Guard:</em> Gate 2 matched controls &amp; dual-grid orthotropic FEA
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="media/trap-split-flexure.png" alt="Split snap-fit pin failing under side shear vs. separated load path with a through-screw and replaceable printed plain sleeve" width="100%" /><br />
+      <strong>Trap 06 · Split flexures under side shear</strong><br />
+      Thickening a split snap-fit pin enough to carry side shear breaks compliance (<code>t³</code> stiffness). Isolate shear with a through-screw + replaceable printed plain sleeve.<br />
+      <em>Guard:</em> <code>fit.py wall-gauges</code> · never auto-widen flexures
+    </td>
+    <td width="50%" valign="top">
+      <img src="media/traps-reel.gif" alt="Animated 20-second reel cycling through all eight real FDM manufacturing trap explainer plates" width="100%" /><br />
+      <strong>All 8 traps in 20 seconds</strong><br />
+      Full tour including Traps 01 (<code>0.957</code> vs. <code>1.414 mm</code> L1 dead zones), 03 (Brutalist XL <code>35.4 mm</code> lightning roof), and 05 (blocked 608 insertion &amp; <code>0.30 mm</code> cut-D breach).<br />
+      <em>Guard:</em> Gates 0–3 (<code>fit.py</code> · <code>printability.py</code> · <code>assembly_checks.py</code>)
+    </td>
+  </tr>
+</table>
 
 ## A seated bearing can still be impossible to install
 
