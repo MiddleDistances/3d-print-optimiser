@@ -24,9 +24,58 @@ Use my printer settings. I can afford six extra minutes and 25 g of PLA.
 Show me what wins, where it might crack, and what you couldn't verify.
 ```
 
-The skill reads your saved Bambu Studio settings, slices with the installed Studio executable and uses the extrusion paths to model how the printed part carries load. You can inspect the candidate 3MF before anything reaches a printer. The skill never sends a print.
+The skill checks your local environment (`defaults.py --doctor`), reads your saved Bambu Studio settings (single- and multi-filament P2S PLA Basic plates), slices with the installed Studio executable, audits the sliced G-code for printability hazards, and models how the deposited extrusion paths carry load. You can inspect the candidate 3MF before anything reaches a printer. The skill never sends a print.
 
-## Look inside layer 10
+## Four gates before you commit a spool
+
+![Four-gate architecture diagram from Gate 0 Fit and Assembly through Gate 1 Slice and Printability, Gate 2 Challenge FEA, and Gate 3 Verify Plate, with the print-history.jsonl empirical calibration loop](media/four-gates-diagram.png)
+
+| Gate | What the skill checks |
+|---|---|
+| 0 · Fit & Assembly | Mesh integrity, nominal-vs-printed fit allowances, printable calibration coupons, protected interfaces, swept insertion paths and tool access |
+| 1 · Slice & Printability | Native Bambu Studio CLI slice, actual extrusion paths, unsupported roofs, bridges, thin walls, trapped supports, aligned seams, first-layer contact and coarse structural response |
+| 2 · Challenge FEA | Finer orthotropic C3D8 bead grid, lower material moduli, mapped volume error and ranking stability |
+| 3 · Verify Plate | Complete plate (including multicolour/purge), support overrides, XY overlap, repeated estimates, empirical history deltas and SHA-256 project identity |
+
+A missing override once made Studio drop **18.18 g of supports** on reopening a project. The automated Gate 3 check catches that metadata failure. Confirm the final GUI preview before printing.
+
+[Four-gate commands](references/four-gates.md) · [Tolerance & fit guide](references/fit.md) · [What we learned](references/manufacturing-findings.md) · [Setup](references/portable.md) · [Skill instructions](SKILL.md)
+
+## Catch print failures before wasting a spool
+
+![Six automated Gate 1 G-code printability checks: unsupported roof spans, unanchored bridges, single-perimeter walls, trapped supports, aligned vertical seams, and narrow first-layer contact islands](media/printability-checks.png)
+
+`scripts/gates/printability.py` runs purely on the Python standard library inside Gate 1 (`bambu.py --gcode-stats --printability`). Rather than trusting a clean slicer exit code, it inspects the actual extruded moves for:
+
+* **Unsupported roofs & overhangs** — catches long unbacked ceiling spans (such as lightning infill roofs) separately from intentional bridges.
+* **Bridge spans & anchorage** — verifies both ends of every bridge land on previous-layer support.
+* **Single-perimeter walls & CAD loss** — flags layers reduced to a single outer wall, compares sliced extents against CAD bounds, and suggests a controlled Classic vs. Arachne comparison when thin features drop out.
+* **Trapped supports** — distinguishes enclosed supports capped top and bottom (impossible to extract) from open-top cavities.
+* **Aligned vertical seams & narrow bed contact** — detects stacked outer-wall Z-seams and narrow 1–2 line first-layer contact islands (`adhesion.first_layer_islands`).
+
+## Separate nominal hardware from printed allowances
+
+![Technical cross-section comparing a nominal 22.00 mm 608 bearing against a 22.16 mm printed PLA snug bore with elephant-foot chamfer and horizontal teardrop profile, paired with a five-step watertight fit calibration coupon](media/fit-and-coupons.png)
+
+A 22.00 mm bearing bore passes nominal CAD interference checks and still refuses to assemble off the build plate. `scripts/fit.py` keeps nominal hardware separate from printed CAD allowances across bearings (`608`, `688`, `6700`, `MR105`…), `M2`–`M6` fasteners, heat-set inserts, and generic bores/shafts—accounting for material shrinkage, XY vs. horizontal Z-sag orientation, elephant-foot chamfers, and exact rounded-bead wall gauges (`fit.py wall-gauges`).
+
+* **Audit CAD before slicing:** `fit.py check 22.0 bearing 608 --fit snug` flags `fail_nominal_equals_cad` immediately.
+* **Print a 15-minute gauge:** `fit.py coupon fit-608.stl --nominal 22.0 --kind bore` generates a watertight, manifold 5-step binary STL + `.coupon.json` manifest with zero CAD dependencies.
+* **Close the history loop:** Log measured time, mass, and winning fit offsets into `print-history.jsonl` via `scripts/history.py append`. Passing `--history print-history.jsonl` to `defaults.py`, `bambu.py`, and `fit.py` surfaces empirical printer+filament bias and automatically prefers observed fit offsets over published defaults.
+
+## A seated bearing can still be impossible to install
+
+![CAD cutaway showing a seated 608 bearing whose swept insertion cylinder collides with an intervening structural rib, alongside hex-driver tool access clearance and retained seating contact land checks](media/assembly-sweeps.png)
+
+In the Mako 611 assembly study, two bearing cradles passed static overlap checks while an intervening rib physically blocked the bearing from reaching its seat. Those checks now live in `scripts/assembly_checks.py` (re-exported from `scripts/assembly_search.py`):
+
+* `check_clearances` — multi-solid AABB-rejected static clash and minimum-gap checks.
+* `check_insertion_sweeps` — sweeps hardware solids from accessible entry points to seated poses.
+* `check_tool_access` — sweeps screwdriver/hex-key shafts and head clearances outward along fastener axes.
+* `check_seating_contacts` — confirms bearing shoulders, screw bosses, and mating lands still carry real material.
+* `pack_interface_tests` — emits the exact `{clearance, seating, insertion, tool_access}` dictionary required by `assembly_search.compile_study`.
+
+## Case study · Look inside layer 10
 
 ![The same region at Z 2.72 mm. Stock diagonal grid on the left and revised 8 percent grid with more perimeter paths on the right](media/extrusion.gif)
 
@@ -58,7 +107,7 @@ Open [the interactive explorer](media/explorer.html) locally in a browser. Move 
 
 ## Try it in Codex
 
-Clone into your personal skills folder. If the folder already exists, preserve your changes before updating. The private preview requires repository access.
+Clone into your personal skills folder (or extract the portable `3d-print-optimiser.zip` there). If the folder already exists, preserve your changes before updating. The private preview requires repository access.
 
 ```sh
 mkdir -p ~/.agents/skills
@@ -67,14 +116,22 @@ gh repo clone MiddleDistances/3d-print-optimiser ~/.agents/skills/3d-print-optim
 
 Start a fresh Codex session and call `$3d-print-optimiser`. For an offline preview, open `media/explorer.html` from the clone. GitHub displays the HTML source.
 
-**Validated setup** · Bambu Lab P2S, standard 0.4 mm nozzle, Bambu PLA Basic, Textured PEI and local Bambu Studio. Tested on macOS. An existing project's effective settings take priority. For a bare STL, the importer resolves your saved Studio presets. Verify the loaded spool, nozzle and bed separately.
+**Validated setup** · Bambu Lab P2S, standard 0.4 mm nozzle, Bambu PLA Basic (single- and multi-filament/multicolour projects), Textured PEI and local Bambu Studio. Tested on macOS. An existing project's effective settings take priority. For a bare STL, the importer resolves your saved Studio presets. Verify the loaded spool, nozzle and bed separately.
 
 ```sh
-G="$HOME/.agents/skills/3d-print-optimiser/scripts/gates"
-python3 -B "$G/defaults.py"
-# From your project directory with a trusted, oriented STL in millimetres
+S="$HOME/.agents/skills/3d-print-optimiser/scripts"
+G="$S/gates"
+
+# 1. Verify Python, Bambu Studio, and solver capabilities (no credentials logged)
+python3 -B "$G/defaults.py" --doctor
+
+# 2. Check printed fit allowances or generate a 15-minute stepped fit coupon
+python3 -B "$S/fit.py" design bearing 608 --fit snug --material PLA
+python3 -B "$S/fit.py" coupon fit-608.stl --nominal 22.0 --kind bore
+
+# 3. Create a control from a trusted, oriented STL and run Gate 1 slicing + printability
 python3 -B "$G/defaults.py" --stl bracket.stl --out control.3mf
-python3 -B "$G/bambu.py" control.3mf --cache .slice-cache --gcode-stats
+python3 -B "$G/bambu.py" control.3mf --cache .slice-cache --gcode-stats --printability
 ```
 
 Use Python 3.11+ with NumPy and SciPy for structural comparisons. The CAD and assembly helpers use CadQuery, trimesh or build123d as applicable. Supply realistic loads and restraints before drawing a stiffness conclusion. No printer login is needed for local slicing.
@@ -88,21 +145,8 @@ This is a condensed replay of recorded CLI results, separate from the car study.
 
 </details>
 
-## Four checks before you commit a spool
-
-| Gate | What the skill checks |
-|---|---|
-| 0 · Fit | Mesh integrity, protected interfaces and installed clearances when assembly CAD is available |
-| 1 · Slice | Isolated part, actual extrusion paths, feature times and coarse structural response |
-| 2 · Challenge | Finer grid, lower material moduli, mapped volume and ranking reversals |
-| 3 · Verify | Complete plate, supports, overlap, repeated estimates and project identity |
-
-A missing override once made Studio drop **18.18 g of supports** on reopening a project. The automated check catches that metadata failure. Confirm the final GUI preview before printing.
-
-[Four-gate commands](references/four-gates.md) · [What we learned](references/manufacturing-findings.md) · [Setup](references/portable.md) · [Skill instructions](SKILL.md)
-
-Independent project. Bambu Studio runs locally and is not redistributed.
-
 ## Let the search methods compete
 
 Give a set of legal window, pocket or infill edits to [the solver comparison CLI](references/contest.md). Try a greedy walk, beam search, NSGA-II, CMA-ES, CPPN-NEAT, a reduced SIMP model, MAP-Elites and Bayesian optimisation against seeded random search. Each sees the same control and pays for every design it queries. Compare how often each finds the best screened design within a fixed number of calls and a common CPU allowance. The live adapter runs your project checks. A replay uses previously collected evidence.
+
+Independent project. Bambu Studio runs locally and is not redistributed.

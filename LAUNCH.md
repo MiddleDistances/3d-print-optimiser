@@ -2,7 +2,7 @@
 
 [Press release and FAQ](PRFAQ.md) · [Subsystem guide](PRFAQ.md#what-runs-under-the-hood) · [Assembly study](PRFAQ.md#what-happened-in-the-mako-study)
 
-Keep this draft private until the repository is public. Attach the [silent 23-second film](media/demo.mp4) to the first post. The [cover image](media/cover.png) also fits GitHub's social preview. The separate [terminal replay](media/run.gif) shows a smaller test piece.
+Keep this draft private until the repository is public. Attach the [silent 23-second film](media/demo.mp4) to the first post. The [cover image](media/cover.png) fits GitHub's social preview. Companion technical plates: [four-gate pipeline](media/four-gates-diagram.png), [Gate 1 printability](media/printability-checks.png), [fit & calibration coupons](media/fit-and-coupons.png), and [swept assembly checks](media/assembly-sweeps.png). The separate [terminal replay](media/run.gif) shows a smaller test piece.
 
 ## 1
 
