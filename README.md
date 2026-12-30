@@ -26,6 +26,98 @@ Show me what wins, where it might crack, and what you couldn't verify.
 
 The skill checks your local environment (`defaults.py --doctor`), reads your saved Bambu Studio settings (single- and multi-filament P2S PLA Basic plates), slices with the installed Studio executable, audits the sliced G-code for printability hazards, and models how the deposited extrusion paths carry load. You can inspect the candidate 3MF before anything reaches a printer. The skill never sends a print.
 
+## Prompts by task (simple → advanced)
+
+Start wherever your job sits—from a 30-second pre-print sanity check to a multi-part assembly redesign. Every prompt below maps directly to a built-in script in this skill (see the [full prompt playbook and subsystem map](PRFAQ.md#what-do-i-actually-ask-it)).
+
+<details open>
+<summary><strong>Level 1 · Everyday printing & quick checks</strong> (no CAD editing needed)</summary>
+
+* **Verify your setup on a new computer** (`scripts/gates/defaults.py --doctor`)
+  ```text
+  $3d-print-optimiser
+  Check my local Bambu Studio, Python, and solver setup. Don't slice anything or read any printer logins.
+  ```
+* **Find the best build-plate orientation for an STL** (`scripts/orient.py`)
+  ```text
+  $3d-print-optimiser
+  Inspect bracket.stl for mesh issues and rank the best print orientations to minimize overhangs and avoid layer-line tension along the Z axis. Export the winning oriented STL seated at Z=0.
+  ```
+* **Pre-print G-code safety audit** (`scripts/gates/bambu.py --gcode-stats --printability`)
+  ```text
+  $3d-print-optimiser
+  Slice my plate.3mf as-is with my saved Bambu settings and audit the G-code for unsupported roofs, unanchored bridges, single-perimeter walls, trapped supports, aligned seams, or narrow bed contact.
+  ```
+* **Make a locked STL print faster or cheaper** (`scripts/gates/bambu.py`, `scripts/recipe.py`)
+  ```text
+  $3d-print-optimiser
+  Keep this shape fixed. Compare wall loops, infill density, and bridge speed on my Bambu P2S to finish faster without losing wall continuity or adding trapped supports. Show total minutes, grams, and support time.
+  ```
+* **Check bearing/screw fit & generate a 15-minute calibration coupon** (`scripts/fit.py`)
+  ```text
+  $3d-print-optimiser
+  Check whether my 22.0 mm bore for a 608 bearing and 3.0 mm M3 screw holes have the right PLA printed allowances on a 0.4 mm nozzle, and generate a stepped fit-test coupon STL I can print first.
+  ```
+
+</details>
+
+<details>
+<summary><strong>Level 2 · Stronger, lighter & cleaner functional parts</strong></summary>
+
+* **Fix a part that snaps or cracks** (`scripts/relieve.py`, `references/risers.md`)
+  ```text
+  $3d-print-optimiser
+  This mount cracks beside the lower M3 boss under a 15 N pull. Keep the bolt pattern and screwdriver clearance. Compare a fillet, a gusset, and an extra wall, and show where stress moves next.
+  ```
+* **Stiffen or lightweight a loaded part** (`scripts/lightweight.py`, `scripts/gates/pipeline.py`)
+  ```text
+  $3d-print-optimiser
+  Cut weight on this deck without losing bending or twist stiffness. Compare windows, thinner skins, and rib heights across all four gates, including dual-grid orthotropic FEA and reduced-moduli sensitivity.
+  ```
+* **Check knocks, transit shock & pure twist** (`scripts/knock.py`, `scripts/static_twist.py`, `scripts/stress_view.py`)
+  ```text
+  $3d-print-optimiser
+  Compare how this exposed bracket handles a 10 N side knock at the tip and 0.5 N·m pure torque across the mounting pads, and render an interactive 3D stress map.
+  ```
+* **Audit multicolour / multi-filament plate costs** (`scripts/gates/bambu.py`)
+  ```text
+  $3d-print-optimiser
+  Compare my two-colour PLA Basic plate with different wall and infill recipes. Preserve every object's colour assignment and break out per-filament grams, filament changes, and prime-tower time.
+  ```
+* **Log a finished print so future runs calibrate to your printer** (`scripts/history.py`)
+  ```text
+  $3d-print-optimiser
+  Log my completed print to print-history.jsonl: predicted 157 min / 145 g, actual 169 min / 148 g, and the 608 bearing fit best at +0.18 mm. Summarize my P2S PLA Basic bias so far.
+  ```
+
+</details>
+
+<details>
+<summary><strong>Level 3 · Whole assemblies, competing solvers & fleets</strong></summary>
+
+* **Verify bearing insertion, screwdriver access & seating lands** (`scripts/assembly_checks.py`)
+  ```text
+  $3d-print-optimiser
+  Check this installed STEP assembly for static clashes, swept 608 bearing insertion paths from the outside, M3 hex-driver clearance along each screw axis, and retained bearing shoulders.
+  ```
+* **Redesign a multi-part assembly around fixed datums** (`scripts/assembly_search.py`)
+  ```text
+  $3d-print-optimiser
+  Hold only these eight bearing centres fixed within 0.05 mm. Free the frame, cradles, and coupled joint fasteners, verify insertion and seating on every variant, and show the passing assemblies in 3D.
+  ```
+* **Benchmark all nine optimisation solvers head-to-head** (`scripts/compete.py`, `references/contest.md`)
+  ```text
+  $3d-print-optimiser
+  Run greedy, beam search, NSGA-II, CMA-ES, CPPN-NEAT, reduced SIMP, MAP-Elites, Bayesian optimisation, and seeded random search on this design space with a 12-evaluation budget and 30 seeds.
+  ```
+* **Compare fan ducts or audit a folder of old 3MFs** (`scripts/airflow.py`, `scripts/inventory.py`)
+  ```text
+  $3d-print-optimiser
+  Inventory all .3mf projects in ./prints without slicing them, list the printer/filament settings used, and compare our completed OpenFOAM duct cases for pressure drop and outlet flow balance.
+  ```
+
+</details>
+
 ## Four gates before you commit a spool
 
 ![Four-gate architecture diagram from Gate 0 Fit and Assembly through Gate 1 Slice and Printability, Gate 2 Challenge FEA, and Gate 3 Verify Plate, with the print-history.jsonl empirical calibration loop](media/four-gates-diagram.png)

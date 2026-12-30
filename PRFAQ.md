@@ -28,13 +28,22 @@ thicker wall. Show me the quickest option that meets the load limit,
 what it costs in grams and where the next weak point might be.
 ```
 
-| If your question is… | Ask for… | What to look for in the answer |
-|---|---|---|
-| Can I finish before morning? | Keep the shape. Try wall counts, infill and permitted speed changes. | Complete plate time, grams, supports and which limits mattered. |
-| Can we cut this panel away? | Compare a window, a scallop and a thinner ribbed shell against the original. | Extra perimeter time, surviving walls and how far each version bends. |
-| Can the mounts move too? | Fix only the named bearing centres. Move both sides of each joint and check assembly order. | Installed views, coordinate errors, collisions and insertion paths. |
-| Why did this tab snap? | Find the weak point. Compare repairs under the same load. | The likely failure location, the proposed change and remaining uncertainty. |
-| Can this duct be lighter without losing flow? | Compare pressure drop at the same airflow and keep the ports clear. | Matched flow cases, outlet balance and any missing evidence. |
+| Level | If your question is… | Copy-paste prompt starter | Tool invoked | What to look for in the answer |
+|---|---|---|---|---|
+| **Simple** | Is my machine ready to run this? | `Check my local Bambu Studio, Python, and solver setup without reading credentials.` | `defaults.py --doctor` | Missing executables/packages and ready capabilities. |
+| **Simple** | Which face should sit on the build plate? | `Inspect bracket.stl, check manifoldness, and rank print orientations for lowest overhangs and no layer-line tension along Z. Export the best oriented STL.` | `orient.py` | Manifold check, bed contact, overhang area, Z-tension risk and Z=0 STL. |
+| **Simple** | Will this 3MF fail mid-print? | `Slice plate.3mf as-is and audit the G-code for unsupported roofs, unanchored bridges, single-perimeter walls, trapped supports, aligned seams, or narrow contact.` | `bambu.py --printability` | Concrete layer/span flags and Classic vs. Arachne guidance. |
+| **Simple** | Will my bearings, screws or inserts actually fit? | `Check 22.0 mm 608 bores and M3 holes for PLA printed allowances on a 0.4 mm nozzle, and generate a 5-step fit coupon STL.` | `fit.py` | Nominal vs. printed dimensions, nominal-trap flags and watertight coupon STL. |
+| **Simple** | Can I finish before morning without changing CAD? | `Keep the shape fixed. Try wall loops, infill, and allowed speed changes on my saved Bambu preset.` | `bambu.py` / `recipe.py` | Complete plate time, grams, supports, flow limits and which limits mattered. |
+| **Intermediate** | Why did this tab snap? | `Find the weak point beside this screw under load and compare a fillet, gusset, and thicker wall.` | `relieve.py` | Stress hotspot, repair trade-off, and whether stress shifted elsewhere. |
+| **Intermediate** | Can we cut weight or stiffen this panel? | `Compare windows, scallops, and taller ribs against stock through all four gates under this load.` | `lightweight.py` / `pipeline.py` | Extra perimeter time, surviving walls, dual-grid FEA deflection and layer-opening stress. |
+| **Intermediate** | Will it survive knocks, transit shock, or twist? | `Check a 10 N side knock at the lever tip and 0.5 N·m pure torque across the mounting pads, and render a 3D stress map.` | `knock.py` / `static_twist.py` / `stress_view.py` | Peak moments, twist displacement, force balance, and interactive Three.js view. |
+| **Intermediate** | What does multicolour printing cost here? | `Compare recipes on my multicolour PLA Basic plate while preserving colour assignments.` | `bambu.py` | Per-filament grams, filament changes, and prime-tower time. |
+| **Intermediate** | How do I teach it my printer's actual errors? | `Log this completed print (predicted vs. actual time/grams and winning +0.18 mm bearing fit) into print-history.jsonl and summarize my bias.` | `history.py` | Median time/mass error ratios and observed fit overrides for future runs. |
+| **Advanced** | Can the bearings and screwdriver physically get in? | `Check this assembly for static clashes, swept 608 insertion paths, M3 hex-driver clearance, and retained bearing shoulders.` | `assembly_checks.py` | Per-sweep clash volumes, blocked ribs/flanges, and retained contact lands. |
+| **Advanced** | Can the mounts and joints move too? | `Fix only these named bearing centres. Move both sides of each joint together, verify insertion, and let all 9 search solvers compete.` | `assembly_search.py` / `compete.py` | Installed views, datum errors, solver win rates and common-CPU comparison. |
+| **Advanced** | Can this duct be lighter without losing flow? | `Compare pressure drop and outlet balance across our prepared OpenFOAM cases while keeping the ports clear.` | `airflow.py` | Matched flow cases, outlet balance, and any missing CFD evidence. |
+| **Advanced** | What settings have I used across past projects? | `Inventory all .3mf files in ./prints without slicing them and summarize printers, filaments, and overrides.` | `inventory.py` | Read-only project catalog with hashes and preset summaries. |
 
 ## How much can I automate?
 
@@ -51,6 +60,7 @@ You call **one Codex skill**. Codex selects the relevant tools below. You don't 
 | Subsystem | What it does | What it needs |
 |---|---|---|
 | [Printer defaults & doctor](scripts/gates/defaults.py) | Checks machine/solver readiness (`--doctor`), reads an existing project's settings and overrides (single- or multi-filament P2S PLA Basic), or builds a control from saved Studio presets. | A trusted project or supported saved presets and an oriented STL. |
+| [Mesh & orientation check](scripts/orient.py) | Pure-stdlib STL manifold audit and 6-orientation ranker by bed contact area, >45° overhang area, print height, and layer-line tension against a primary load axis; exports rotated Z=0 binary STL. | Any binary or ASCII STL and an optional `--load-axis X|Y|Z`. |
 | [Tolerance, fit & coupons](scripts/fit.py) | Separates nominal hardware dimensions from printed CAD allowances (bearings, fasteners, heat-set inserts, wall gauges), flags nominal-equals-CAD errors, and generates watertight stepped calibration STLs. | Target hardware size, material, orientation, and optional `print-history.jsonl`. |
 | [Empirical print history](scripts/history.py) and [inventory](scripts/inventory.py) | Inventories past 3MF projects without slicing them, logs observed outcomes safely, and summarizes empirical time/mass bias and fit offsets by printer, nozzle and filament. | Local project files and any actual results you've recorded. |
 | [Gate 1 printability](scripts/gates/printability.py) | Pure-stdlib G-code diagnostics for unsupported roof/overhang spans, unanchored bridges, single-perimeter walls, trapped supports, aligned seams, and narrow first-layer contact islands. | Sliced Bambu Studio G-code (runs automatically in Gate 1 or via `bambu.py --printability`). |
