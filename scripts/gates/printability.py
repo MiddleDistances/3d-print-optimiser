@@ -28,6 +28,9 @@ SUPPORT_FEATURES = frozenset(
     {"support", "support interface", "support transition"}
 )
 AUX_FEATURES = frozenset({"custom", "brim", "skirt", "prime tower", "wipe tower"})
+CROSSING_INFILL_PATTERNS = frozenset(
+    {"grid", "triangles", "cubic", "tri-hexagon", "stars"}
+)
 
 DEFAULT_THRESHOLDS = {
     "unintended_unsupported_warn_mm": 5.0,
@@ -164,12 +167,17 @@ def _parse_layers(gcode_path: Path) -> tuple[list[dict], dict]:
                     m = _CFG_RE.match(line)
                     if m and m.group(1) in (
                         "line_width",
-                        "outer_wall_line_width", "initial_layer_line_width", "wall_generator",
+                        "outer_wall_line_width",
+                        "initial_layer_line_width",
+                        "wall_generator",
                         "layer_height",
                         "initial_layer_print_height",
                         "wall_loops",
                         "sparse_infill_pattern",
                         "sparse_infill_density",
+                        "sparse_infill_speed",
+                        "filament_max_volumetric_speed",
+                        "elefant_foot_compensation",
                         "enable_support",
                     ):
                         header_cfg[m.group(1)] = m.group(2).strip('"')
@@ -438,6 +446,85 @@ def _analyze_trapped_supports(layers: list[dict], coarse_mm: float) -> dict:
         "trapped_support_layers": trapped_layers,
         "trapped_support_cells": trapped_cells,
         "open_shared_cells": open_cells,
+    }
+
+
+def _point_seg_dist(
+    px: float, py: float, ax: float, ay: float, bx: float, by: float
+) -> float:
+    vx, vy = bx - ax, by - ay
+    l2 = vx * vx + vy * vy
+    if l2 <= 1e-12:
+        return math.hypot(px - ax, py - ay)
+    t = max(0.0, min(1.0, ((px - ax) * vx + (py - ay) * vy) / l2))
+    return math.hypot(px - (ax + t * vx), py - (ay + t * vy))
+
+
+def _analyze_first_transition(
+    layers: list[dict], w0: float, w1: float
+) -> dict | None:
+    """Check Layer 1 → Layer 2 outer-wall lateral shift and bead overlap."""
+    part_layers = [ly for ly in layers if ly["part_segs"]]
+    if len(part_layers) < 2:
+        return None
+    l0, l1 = part_layers[0], part_layers[1]
+    if not any(seg[5] == "outer_wall" for seg in l0["part_segs"]):
+        return None
+    l1_outer = [seg for seg in l1["part_segs"] if seg[5] == "outer_wall"]
+    if not l1_outer:
+        return None
+
+    max_radius = 2.5
+    grid: dict[tuple[int, int], list[tuple[float, float, float, float]]] = {}
+    for x0, y0, x1, y1, *_ in l0["part_segs"]:
+        cxmin = int(math.floor(min(x0, x1) / max_radius))
+        cxmax = int(math.floor(max(x0, x1) / max_radius))
+        cymin = int(math.floor(min(y0, y1) / max_radius))
+        cymax = int(math.floor(max(y0, y1) / max_radius))
+        seg_xy = (x0, y0, x1, y1)
+        for cx in range(cxmin, cxmax + 1):
+            for cy in range(cymin, cymax + 1):
+                grid.setdefault((cx, cy), []).append(seg_xy)
+
+    nominal_overlap = 0.5 * (w0 + w1)
+    max_shift = 0.0
+    min_overlap: float | None = None
+    undercut_mm = 0.0
+    sampled = False
+
+    for x0, y0, x1, y1, _, _, seg_len in l1_outer:
+        n_sub = max(1, int(math.ceil(seg_len / 0.5)))
+        sub_len = seg_len / n_sub
+        for s_i in range(n_sub):
+            tm = (s_i + 0.5) / n_sub
+            mx = x0 + (x1 - x0) * tm
+            my = y0 + (y1 - y0) * tm
+            cx = int(math.floor(mx / max_radius))
+            cy = int(math.floor(my / max_radius))
+            best = math.inf
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for ax, ay, bx, by in grid.get((cx + dx, cy + dy), ()):
+                        d = _point_seg_dist(mx, my, ax, ay, bx, by)
+                        if d < best:
+                            best = d
+            if best > max_radius:
+                continue
+            sampled = True
+            if best > max_shift:
+                max_shift = best
+            overlap = nominal_overlap - best
+            if min_overlap is None or overlap < min_overlap:
+                min_overlap = overlap
+            if best > 0.05 and overlap < 0.05:
+                undercut_mm += sub_len
+
+    if not sampled or min_overlap is None:
+        return None
+    return {
+        "max_shift_mm": round(max_shift, 3),
+        "min_overlap_mm": round(min_overlap, 3),
+        "undercut_mm": round(undercut_mm, 2),
     }
 
 
@@ -908,6 +995,47 @@ def analyze_gcode(
                 detail=f"{thin} island(s) near one or two nominal lines. Inspect local paths and brim removal.",
             )
         )
+
+    outer_w = _parse_float(header.get("outer_wall_line_width"), lw) or lw
+    first_transition = _analyze_first_transition(layers, first_width, outer_w)
+    if (
+        first_transition is not None
+        and first_transition["undercut_mm"] >= 3.0
+        and first_transition["min_overlap_mm"] < 0.05
+    ):
+        efc = _parse_float(header.get("elefant_foot_compensation"), 0.0)
+        efc_note = f" (elefant_foot_compensation={efc:.2f} mm)" if efc > 0 else ""
+        flags.append(
+            {
+                "code": "first_transition_undercut",
+                "severity": "warning",
+                "detail": (
+                    f"Layer 1→2 outer-wall shift up to {first_transition['max_shift_mm']:.3f} mm "
+                    f"leaves min bead overlap {first_transition['min_overlap_mm']:.3f} mm over "
+                    f"{first_transition['undercut_mm']:.1f} mm{efc_note}; "
+                    "lower local layer height or reduce elephant-foot compensation to prevent Layer-2 lip starvation."
+                ),
+            }
+        )
+
+    infill_pat = (header.get("sparse_infill_pattern") or "").strip().lower()
+    infill_spd = _parse_float(header.get("sparse_infill_speed"), 0.0)
+    max_vol_spd = _parse_float(header.get("filament_max_volumetric_speed"), 0.0)
+    if infill_pat in CROSSING_INFILL_PATTERNS and (
+        infill_spd > 150.0 or max_vol_spd > 16.0
+    ):
+        flags.append(
+            {
+                "code": "crossing_infill_high_speed",
+                "severity": "warning",
+                "detail": (
+                    f"Crossing infill '{infill_pat}' at high speed/flow "
+                    f"(sparse_infill_speed={infill_spd:.0f} mm/s, max_volumetric_speed={max_vol_spd:.1f} mm³/s); "
+                    "switch to non-crossing 'gyroid' or derate to <=120 mm/s and <=14 mm³/s."
+                ),
+            }
+        )
+
     if header.get("wall_generator", "").lower() == "classic" and (
         thin
         or any(
@@ -966,6 +1094,7 @@ def analyze_gcode(
             "nominal_first_line_mm": first_width,
             "first_layer_contact_ratio": bed_ratio,
             "first_layer_max_dim_mm": first_layer_max_dim_mm,
+            "first_transition": first_transition,
         },
         "flags": flags,
     }

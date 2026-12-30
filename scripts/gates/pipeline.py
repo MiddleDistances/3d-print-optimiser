@@ -253,6 +253,8 @@ def gate3(project, cache, repeats=3):
         or audit["xy_overlaps"]
     ):
         raise ValueError("Stale or invalid plate")
+    if audit.get("mixed_scale_plate") and bambu.MIXED_SCALE_WARNING not in row["warnings"]:
+        row["warnings"].append(bambu.MIXED_SCALE_WARNING)
     row["gui_parity_ok"] = not any("GUI parity risk" in s for s in row["warnings"])
     row["pass"] = row["gui_parity_ok"]
     row["archive"] = audit

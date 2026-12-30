@@ -228,6 +228,21 @@ def audit_archive(path: Path) -> dict:
             raise ValueError(f"Installed print objects overlap in XY: {overlaps[:4]}")
         if not instances:
             raise ValueError("3MF has fewer than two placed objects")
+        xy_areas = [
+            max(0.0, (inst["bounds_mm"][3] - inst["bounds_mm"][0]))
+            * max(0.0, (inst["bounds_mm"][4] - inst["bounds_mm"][1]))
+            for inst in instances
+        ]
+        smallest_xy = min(xy_areas)
+        largest_xy = max(xy_areas)
+        xy_ratio = (
+            round(largest_xy / smallest_xy, 2) if smallest_xy > 1e-9 else None
+        )
+        mixed_scale = (
+            len(instances) >= 2
+            and smallest_xy < 250.0
+            and (smallest_xy <= 1e-9 or (largest_xy / smallest_xy) >= 10.0)
+        )
         min_gap = min(gaps, default=None)
         model_parts: dict[str, set[int]] = defaultdict(set)
         for item in configured:
@@ -254,4 +269,8 @@ def audit_archive(path: Path) -> dict:
             ],
             "min_xy_bbox_gap_mm": round(min_gap, 5) if gaps else None,
             "xy_overlaps": len(overlaps),
+            "smallest_xy_area_mm2": round(smallest_xy, 2),
+            "largest_xy_area_mm2": round(largest_xy, 2),
+            "xy_area_ratio": xy_ratio,
+            "mixed_scale_plate": mixed_scale,
         }

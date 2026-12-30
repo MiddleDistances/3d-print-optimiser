@@ -63,6 +63,11 @@ Start wherever your job sits—from a 30-second pre-print sanity check to a mult
   $3d-print-optimiser
   Compute the exact rounded-bead wall multiples for my plate.3mf (1 to 6 lines, body and first layer), flag any 1–2 line contact islands, and compare Classic vs. Arachne without widening any snap-fit flexures.
   ```
+* **Audit & derate a plate for print reliability** (`scripts/gates/reliable.py`, `scripts/gates/bambu.py --check-reliable`)
+  ```text
+  $3d-print-optimiser
+  Audit my plate.3mf for high-speed crossing infill, flow/speed reliability risks, and mixed-scale parts. Keep the original untouched and export a derated reliable copy (or --precision copy for tiny keys/pins).
+  ```
 
 </details>
 
@@ -190,6 +195,8 @@ Every automated check in this skill traces back to a failure caught across real 
 | **4 · Same geometry trick, opposite physics** | A 45° vaulted roof won on Cassette-Punk's deep cab (**−7m 53s**, `0.0034 mm` FEA) but lost on its shallower bed; low infill + thick skins stiffened Mako's deck (**+44%**) yet backfired on shear-loaded bearing towers. | Matched controls per part class and dual-grid orthotropic FEA in Gate 2 (no universal infill or angle rules). |
 | **5 · Seated parts that can't be assembled** | In Mako 611, an intervening rib blocked 608 bearing insertion even though the seated pose had zero overlap, and cut D breached bolt holes by `0.30 mm`. | Gate 0 `scripts/assembly_checks.py` checks swept hardware insertion, hex-driver tool access, and retained seating contact lands. |
 | **6 · Split flexures under side shear** | Thickening a split snap-fit pin enough to carry side shear broke its snap compliance. | Separate load paths instead of over-thickening flexures—e.g., a through-screw for shear paired with a replaceable printed plain sleeve. |
+| **7 · `0.20 mm` standoff bosses & L1→L2 daylight** | Two `0.20 mm` screw collars cut M3 Racer's bed contact **52×** (`3,714 → 71.5 mm²`); elephant-foot shrinkage left `−0.047 mm` air daylight at Skip `#11`'s Layer 1→2 lip (fixed to `+0.214 mm` via local `0.12 mm` layers + `0.05 mm` comp). | `orient.py` `standoff_warning` flags large flat faces lifted `0.15–1.0 mm` off `Z=0`; Gate 1 `printability.py` flags `first_transition_undercut`. |
+| **8 · Mixed-scale plates & high-speed crossing infill** | Printing tiny keys (`<250 mm²`) alongside `≥10×` larger parts under fast `grid` infill (`>150 mm/s` or `>16 mm³/s`) risked rough crossings and poor small-part finish. | `archive.py` `mixed_scale_plate` warning, `printability.py` `crossing_infill_high_speed`, and `scripts/gates/reliable.py` (`14 mm³/s` `gyroid` / `10 mm³/s` `--precision`) + `bambu.py --check-reliable`. |
 
 ## A seated bearing can still be impossible to install
 

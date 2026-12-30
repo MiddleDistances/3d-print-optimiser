@@ -10,8 +10,10 @@ import zipfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/gates"))
 import defaults
 import arcs
+import archive
 import bambu
 import pipeline
+import reliable
 
 
 class Gates(unittest.TestCase):
@@ -377,3 +379,186 @@ class Gates(unittest.TestCase):
         with mock.patch.object(pipeline, "slice_plate", return_value=fake_row):
             with self.assertRaisesRegex(ValueError, "Gate 1 printability failed"):
                 pipeline.gate1(proj, "part", {}, self.root / "cache", 2.5)
+
+    def test_mixed_scale_plate_detection_and_warning(self):
+        def box_model(lx: float, ly: float, lz: float) -> str:
+            return f"""<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+  <resources><object id="1" type="model"><mesh>
+    <vertices>
+      <vertex x="0" y="0" z="0"/><vertex x="{lx}" y="0" z="0"/>
+      <vertex x="{lx}" y="{ly}" z="0"/><vertex x="0" y="{ly}" z="0"/>
+      <vertex x="0" y="0" z="{lz}"/><vertex x="{lx}" y="0" z="{lz}"/>
+      <vertex x="{lx}" y="{ly}" z="{lz}"/><vertex x="0" y="{ly}" z="{lz}"/>
+    </vertices>
+    <triangles>
+      <triangle v1="0" v2="2" v3="1"/><triangle v1="0" v2="3" v3="2"/>
+      <triangle v1="4" v2="5" v3="6"/><triangle v1="4" v2="6" v3="7"/>
+      <triangle v1="0" v2="1" v3="5"/><triangle v1="0" v2="5" v3="4"/>
+      <triangle v1="3" v2="7" v3="6"/><triangle v1="3" v2="6" v3="2"/>
+      <triangle v1="0" v2="4" v3="7"/><triangle v1="0" v2="7" v3="3"/>
+      <triangle v1="1" v2="2" v3="6"/><triangle v1="1" v2="6" v3="5"/>
+    </triangles>
+  </mesh></object></resources>
+</model>"""
+
+        def write_two_part_3mf(path: Path, small_xy: float, big_xy: float) -> Path:
+            main_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
+       xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06">
+  <resources>
+    <object id="2" type="model"><components>
+      <component p:path="/3D/Objects/object_1.model" objectid="1" transform="1 0 0 0 1 0 0 0 1 0 0 0"/>
+    </components></object>
+    <object id="3" type="model"><components>
+      <component p:path="/3D/Objects/object_2.model" objectid="1" transform="1 0 0 0 1 0 0 0 1 0 0 0"/>
+    </components></object>
+  </resources>
+  <build>
+    <item objectid="2" transform="1 0 0 0 1 0 0 0 1 20 20 0"/>
+    <item objectid="3" transform="1 0 0 0 1 0 0 0 1 120 120 0"/>
+  </build>
+</model>"""
+            rels_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Target="/3D/Objects/object_1.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>
+  <Relationship Target="/3D/Objects/object_2.model" Id="rel-2" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>
+</Relationships>"""
+            model_cfg = """<config>
+  <object id="2"><metadata key="name" value="key.stl"/><part id="1" subtype="normal_part"/></object>
+  <object id="3"><metadata key="name" value="frame.stl"/><part id="1" subtype="normal_part"/></object>
+  <plate>
+    <model_instance><metadata key="object_id" value="2"/><metadata key="identify_id" value="11"/></model_instance>
+    <model_instance><metadata key="object_id" value="3"/><metadata key="identify_id" value="12"/></model_instance>
+  </plate>
+</config>"""
+            with zipfile.ZipFile(path, "w") as z:
+                z.writestr(defaults.CFG, json.dumps(self.cfg))
+                z.writestr("Metadata/model_settings.config", model_cfg)
+                z.writestr("3D/3dmodel.model", main_xml)
+                z.writestr("3D/_rels/3dmodel.model.rels", rels_xml)
+                z.writestr("3D/Objects/object_1.model", box_model(small_xy, small_xy, 5))
+                z.writestr("3D/Objects/object_2.model", box_model(big_xy, big_xy, 10))
+            return path
+
+        mixed = write_two_part_3mf(self.root / "mixed.3mf", 10.0, 60.0)
+        aud_mixed = archive.audit_archive(mixed)
+        self.assertEqual(aud_mixed["smallest_xy_area_mm2"], 100.0)
+        self.assertEqual(aud_mixed["largest_xy_area_mm2"], 3600.0)
+        self.assertEqual(aud_mixed["xy_area_ratio"], 36.0)
+        self.assertTrue(aud_mixed["mixed_scale_plate"])
+        _, _, _, fmeta = bambu.inspect_project(mixed)
+        self.assertTrue(fmeta["mixed_scale_plate"])
+
+        balanced = write_two_part_3mf(self.root / "balanced.3mf", 30.0, 50.0)
+        aud_bal = archive.audit_archive(balanced)
+        self.assertFalse(aud_bal["mixed_scale_plate"])
+
+    def test_reliable_audit_and_patch_multifilament_and_precision(self):
+        import subprocess
+
+        stock_cfg = dict(self.cfg)
+        stock_cfg.update(
+            printer_model="Bambu Lab P2S",
+            filament_settings_id=[defaults.LOCK[2], defaults.LOCK[2]],
+            filament_type=["PLA", "PLA"],
+            filament_max_volumetric_speed=["21", "21"],
+            layer_height="0.28",
+            sparse_infill_speed="270",
+            internal_solid_infill_speed="250",
+            gap_infill_speed="200",
+            initial_layer_speed="50",
+            initial_layer_infill_speed="105",
+            outer_wall_speed="200",
+            inner_wall_speed="300",
+            top_surface_speed="200",
+            sparse_infill_pattern="grid",
+            top_shell_layers="3",
+            different_settings_to_system=["wall_loops", "", "", ""],
+        )
+        # Read-only audit flags violations without mutating config
+        snapshot = json.dumps(stock_cfg, sort_keys=True)
+        aud = reliable.audit_config(stock_cfg, precision=False)
+        self.assertFalse(aud["ok"])
+        self.assertEqual(aud["mode"], "reliable")
+        vkeys = {v["key"] for v in aud["violations"]}
+        self.assertTrue(
+            {
+                "layer_height",
+                "sparse_infill_speed",
+                "filament_max_volumetric_speed",
+                "sparse_infill_pattern",
+                "top_shell_layers",
+            }
+            <= vkeys
+        )
+        self.assertEqual(json.dumps(stock_cfg, sort_keys=True), snapshot)
+
+        src = self.root / "stock_multi.3mf"
+        model_cfg = (
+            '<config><object id="2">'
+            '<metadata key="sparse_infill_speed" value="250"/>'
+            '<metadata key="top_shell_layers" value="3"/>'
+            "</object><plate/></config>"
+        )
+        with zipfile.ZipFile(src, "w") as z:
+            z.writestr(defaults.CFG, json.dumps(stock_cfg))
+            z.writestr("Metadata/model_settings.config", model_cfg)
+            z.writestr("3D/3dmodel.model", "<model/>")
+            z.writestr("Metadata/plate_1.gcode", "; stale gcode")
+            z.writestr("Metadata/slice_info.config", "<config/>")
+
+        dst = self.root / "derated.3mf"
+        rep = reliable.patch(src, dst, precision=False)
+        self.assertTrue(rep["audit"]["ok"])
+        with zipfile.ZipFile(dst) as z:
+            names = set(z.namelist())
+            self.assertNotIn("Metadata/plate_1.gcode", names)
+            self.assertNotIn("Metadata/slice_info.config", names)
+            patched_cfg = json.loads(z.read(defaults.CFG))
+            patched_model = z.read("Metadata/model_settings.config").decode("utf-8")
+        self.assertEqual(patched_cfg["layer_height"], "0.24")
+        self.assertEqual(patched_cfg["sparse_infill_pattern"], "gyroid")
+        self.assertEqual(patched_cfg["top_shell_layers"], "5")
+        self.assertEqual(patched_cfg["filament_max_volumetric_speed"], ["14", "14"])
+        groups = patched_cfg["different_settings_to_system"]
+        self.assertEqual(len(groups), 4)
+        self.assertIn("sparse_infill_speed", groups[0].split(";"))
+        self.assertIn("filament_max_volumetric_speed", groups[1].split(";"))
+        self.assertIn("filament_max_volumetric_speed", groups[2].split(";"))
+        self.assertIn('key="sparse_infill_speed" value="120"', patched_model)
+        self.assertIn('key="top_shell_layers" value="5"', patched_model)
+
+        # Precision mode converts rectilinear -> zig-zag and caps flow/speeds tighter
+        rect_cfg = dict(stock_cfg, sparse_infill_pattern="rectilinear")
+        src_p = self.root / "stock_rect.3mf"
+        with zipfile.ZipFile(src_p, "w") as z:
+            z.writestr(defaults.CFG, json.dumps(rect_cfg))
+            z.writestr("Metadata/model_settings.config", "<config><object id='2'/><plate/></config>")
+            z.writestr("3D/3dmodel.model", "<model/>")
+        dst_p = self.root / "precision.3mf"
+        rep_p = reliable.patch(src_p, dst_p, precision=True)
+        self.assertTrue(rep_p["audit"]["ok"])
+        self.assertEqual(rep_p["mode"], "precision")
+        with zipfile.ZipFile(dst_p) as z:
+            pcfg = json.loads(z.read(defaults.CFG))
+        self.assertEqual(pcfg["layer_height"], "0.16")
+        self.assertEqual(pcfg["sparse_infill_pattern"], "zig-zag")
+        self.assertEqual(pcfg["initial_layer_speed"], "25")
+        self.assertEqual(pcfg["outer_wall_speed"], "45")
+        self.assertEqual(pcfg["filament_max_volumetric_speed"], ["10", "10"])
+
+        # CLI audit exits 1 on stock, 0 on derated
+        rel_script = Path(__file__).resolve().parents[1] / "scripts/gates/reliable.py"
+        r_bad = subprocess.run(
+            [sys.executable, "-B", str(rel_script), "audit", str(src)],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(r_bad.returncode, 1)
+        r_ok = subprocess.run(
+            [sys.executable, "-B", str(rel_script), "audit", str(dst)],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(r_ok.returncode, 0)

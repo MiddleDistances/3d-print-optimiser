@@ -182,6 +182,54 @@ class OrientTests(unittest.TestCase):
             steep60["+Z"]["steep_overhang_mm2"], steep60["+Z"]["overhang_area_mm2"]
         )
 
+    def test_standoff_warning_detects_near_bed_boss(self):
+        # 60 x 40 x 5 mm plate at Z=0.20..5.20 lifted by a tiny 4 x 4 x 0.20 mm corner boss
+        def box_tris(x0, y0, z0, x1, y1, z1):
+            v = [
+                (x0, y0, z0),
+                (x1, y0, z0),
+                (x1, y1, z0),
+                (x0, y1, z0),
+                (x0, y0, z1),
+                (x1, y0, z1),
+                (x1, y1, z1),
+                (x0, y1, z1),
+            ]
+            idx = [
+                (0, 2, 1),
+                (0, 3, 2),
+                (4, 5, 6),
+                (4, 6, 7),
+                (0, 1, 5),
+                (0, 5, 4),
+                (3, 7, 6),
+                (3, 6, 2),
+                (0, 4, 7),
+                (0, 7, 3),
+                (1, 2, 6),
+                (1, 6, 5),
+            ]
+            return [(v[a], v[b], v[c]) for a, b, c in idx]
+
+        tris = box_tris(0, 0, 0.0, 4, 4, 0.20) + box_tris(0, 0, 0.20, 60, 40, 5.20)
+        stl = self.root / "standoff_plate.stl"
+        buf = bytearray(b"standoff plate".ljust(80, b" "))
+        buf.extend(struct.pack("<I", len(tris)))
+        for v1, v2, v3 in tris:
+            buf.extend(struct.pack("<12fH", 0, 0, 0, *v1, *v2, *v3, 0))
+        stl.write_bytes(bytes(buf))
+
+        rep = orient.analyze_stl(stl)
+        by_name = {o["orientation"]: o for o in rep["orientations"]}
+        warn = by_name["+Z"]["standoff_warning"]
+        self.assertIsNotNone(warn)
+        self.assertAlmostEqual(warn["plane_z_mm"], 0.20, places=2)
+        self.assertGreater(warn["hidden_area_mm2"], 2000.0)
+        self.assertAlmostEqual(warn["current_bed_contact_mm2"], 16.0, places=1)
+        self.assertGreater(warn["gain_factor"], 100.0)
+        # Flipped flat (-Z) sits directly on the 60x40 top face with no standoff warning
+        self.assertIsNone(by_name["-Z"]["standoff_warning"])
+
 
 if __name__ == "__main__":
     unittest.main()

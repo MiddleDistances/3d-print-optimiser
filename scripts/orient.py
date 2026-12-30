@@ -184,6 +184,7 @@ def _evaluate_orientation(
     bed_contact_mm2 = 0.0
     overhang_mm2 = 0.0
     steep_overhang_mm2 = 0.0
+    near_bed_planes: dict[float, float] = {}
 
     for a, b, c in tris:
         p1, p2, p3 = rverts[a], rverts[b], rverts[c]
@@ -203,10 +204,36 @@ def _evaluate_orientation(
         z_max_tri = max(p1[2], p2[2], p3[2]) - min_z
         if z_max_tri <= z_bed_tol and nz <= -0.95:
             bed_contact_mm2 += area
-        elif nz < nz_threshold:
-            overhang_mm2 += area
-            if nz < steep_threshold:
-                steep_overhang_mm2 += area
+        else:
+            if z_bed_tol < z_max_tri <= 1.0 and nz <= -0.95:
+                plane_z = round(round(z_max_tri / 0.05) * 0.05, 2)
+                near_bed_planes[plane_z] = near_bed_planes.get(plane_z, 0.0) + area
+            if nz < nz_threshold:
+                overhang_mm2 += area
+                if nz < steep_threshold:
+                    steep_overhang_mm2 += area
+
+    standoff_warning = None
+    if near_bed_planes:
+        plane_z, hidden_area = max(near_bed_planes.items(), key=lambda kv: kv[1])
+        if hidden_area >= max(bed_contact_mm2 * 2.0, 200.0):
+            gain = (
+                round(hidden_area / bed_contact_mm2, 1)
+                if bed_contact_mm2 > 0.0
+                else None
+            )
+            gain_label = f"{gain:.1f}x" if gain is not None else "unbounded"
+            standoff_warning = {
+                "plane_z_mm": round(plane_z, 3),
+                "hidden_area_mm2": round(hidden_area, 2),
+                "current_bed_contact_mm2": round(bed_contact_mm2, 2),
+                "gain_factor": gain,
+                "detail": (
+                    f"Flat face ({hidden_area:.1f} mm²) sits {plane_z:.2f} mm above Z=0, "
+                    f"limiting bed contact to {bed_contact_mm2:.1f} mm² ({gain_label} loss); "
+                    "check for micro-protrusions or standoff bosses lifting the part off the bed."
+                ),
+            }
 
     contact_ratio = min(bed_contact_mm2 / bbox_xy_mm2, 1.0)
     stability_ratio = (
@@ -248,6 +275,7 @@ def _evaluate_orientation(
         "overhang_area_mm2": round(overhang_mm2, 2),
         "steep_overhang_mm2": round(steep_overhang_mm2, 2),
         "layer_tension_risk": layer_tension_risk,
+        "standoff_warning": standoff_warning,
         "rank_penalty": score,
     }
 

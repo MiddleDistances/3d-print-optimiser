@@ -724,10 +724,10 @@
     }
     .boundary-note strong { color: var(--amber); }
 
-    /* 6 Manufacturing Traps Grid */
+    /* 8 Manufacturing Traps Grid (balanced 2x4 desktop, 1-col mobile) */
     .trap-grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 16px;
     }
     .trap-card {
@@ -843,7 +843,7 @@
         <a href="#videos">Videos</a>
         <a href="#explorer">Explorer</a>
         <a href="#blueprints">Blueprints</a>
-        <a href="#failures">6 Traps</a>
+        <a href="#failures">8 Traps</a>
         <a href="#validation">Validation</a>
         <a href="#prompts">Prompts</a>
         <a href="#install">Install</a>
@@ -1101,7 +1101,7 @@
       <div class="sec-head">
         <div>
           <div class="sec-kicker">04 / Built from Real Print Failures</div>
-          <h2>Six manufacturing traps that shaped every gate</h2>
+          <h2>Eight manufacturing traps that shaped every gate</h2>
           <p class="sec-desc">Every automated guard in this skill exists because a real print, slice, or CAD assembly failed in practice before we caught it.</p>
         </div>
       </div>
@@ -1147,6 +1147,20 @@
           <h3>Split flexures under side shear</h3>
           <p>When a split snap-pin’s slot root cannot carry side impact loads without thickening past its snap-compliance limit, thickening the tines breaks assembly.</p>
           <div class="trap-fix">Guard → Isolate shear with a through-screw + replaceable plain sleeve</div>
+        </article>
+
+        <article class="trap-card coral">
+          <div class="trap-num"><span>TRAP 07</span><span class="trap-metric">52× bed loss · −0.047 mm</span></div>
+          <h3>0.20 mm standoff &amp; L1→L2 daylight</h3>
+          <p>Two 0.20 mm screw collars cut M3 Racer’s bed contact <strong>52×</strong> (3,714 → 71.5 mm²), while elephant-foot shrinkage opened −0.047 mm of air daylight at Skip’s Layer 1→2 lip.</p>
+          <div class="trap-fix">Guard → orient.py standoff detection · printability.py first_transition_undercut</div>
+        </article>
+
+        <article class="trap-card amber">
+          <div class="trap-num"><span>TRAP 08</span><span class="trap-metric">21 mm³/s Grid → 14 / 10</span></div>
+          <h3>Mixed-scale plates &amp; crossing infill</h3>
+          <p>Printing tiny keys alongside large frames at 21 mm³/s and 270 mm/s crossing Grid infill caused rough nozzle crossings and small-part knock-offs.</p>
+          <div class="trap-fix">Guard → archive.py mixed_scale_plate · crossing_infill_high_speed · reliable.py (14 mm³/s gyroid / 10 mm³/s --precision)</div>
         </article>
       </div>
     </section>
@@ -1321,6 +1335,18 @@ Check whether my 22.0 mm bore for a 608 bearing and 3.0 mm M3 screw holes have t
           </div>
           <pre class="code">$3d-print-optimiser
 Compute the exact rounded-bead wall multiples for my plate.3mf (1 to 6 lines, body and first layer), flag any 1–2 line contact islands, and compare Classic vs. Arachne without widening any snap-fit flexures.</pre>
+        </div>
+
+        <div class="prompt-card">
+          <div class="prompt-top">
+            <div>
+              <div class="prompt-title">Audit &amp; derate a plate for P2S reliability</div>
+              <div class="prompt-tool">scripts/gates/reliable.py · bambu.py --check-reliable</div>
+            </div>
+            <button class="copy-btn" type="button">Copy</button>
+          </div>
+          <pre class="code">$3d-print-optimiser
+Audit plate.3mf with reliable.py and bambu.py --check-reliable for high-speed crossing infill, mixed-scale tiny parts, or flow limits above 14 mm³/s, and write a derated reliable (or --precision) derivative without touching the original.</pre>
         </div>
       </div>
 

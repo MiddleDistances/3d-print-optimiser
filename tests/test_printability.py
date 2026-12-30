@@ -245,6 +245,129 @@ class PrintabilityTests(unittest.TestCase):
         self.assertAlmostEqual(rep["adhesion"]["nominal_first_line_mm"], 0.42, places=3)
         self.assertEqual(rep["filament_changes"], 0)
 
+    def test_first_transition_undercut_and_safe_overlap(self):
+        # Layer 0 shrunk inward by 0.50 mm vs Layer 1 outer wall (w0=0.50, w1=0.42 -> overlap = -0.04 mm)
+        bad_path = self.root / "l1_l2_undercut.gcode"
+        bad_path.write_text(
+            "\n".join(
+                [
+                    "; HEADER_BLOCK_START",
+                    "; BambuStudio test",
+                    "; line_width = 0.42",
+                    "; outer_wall_line_width = 0.42",
+                    "; initial_layer_line_width = 0.50",
+                    "; initial_layer_print_height = 0.20",
+                    "; elefant_foot_compensation = 0.20",
+                    "; CONFIG_BLOCK_END",
+                    "M83",
+                    "; CHANGE_LAYER",
+                    "; Z_HEIGHT:0.20",
+                    "; LAYER_HEIGHT:0.20",
+                    "; FEATURE: Outer wall",
+                    *_rect_loop(10.50, 10.50, 29.50, 29.50),
+                    "; FEATURE: Inner wall",
+                    *_rect_loop(11.00, 11.00, 29.00, 29.00),
+                    "; CHANGE_LAYER",
+                    "; Z_HEIGHT:0.40",
+                    "; LAYER_HEIGHT:0.20",
+                    "; FEATURE: Outer wall",
+                    *_rect_loop(10.00, 10.00, 30.00, 30.00),
+                    "; FEATURE: Inner wall",
+                    *_rect_loop(10.45, 10.45, 29.55, 29.55),
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        rep_bad = printability.analyze_gcode(bad_path)
+        self.assertTrue(rep_bad["ok"])
+        ft = rep_bad["adhesion"]["first_transition"]
+        self.assertIsNotNone(ft)
+        self.assertGreaterEqual(ft["max_shift_mm"], 0.49)
+        self.assertLess(ft["min_overlap_mm"], 0.0)
+        self.assertGreater(ft["undercut_mm"], 50.0)
+        self.assertIn("first_transition_undercut", {f["code"] for f in rep_bad["flags"]})
+
+        # Smaller 0.15 mm shift leaves ample +0.31 mm bead overlap -> no undercut warning
+        good_path = self.root / "l1_l2_safe.gcode"
+        good_path.write_text(
+            "\n".join(
+                [
+                    "; HEADER_BLOCK_START",
+                    "; BambuStudio test",
+                    "; line_width = 0.42",
+                    "; outer_wall_line_width = 0.42",
+                    "; initial_layer_line_width = 0.50",
+                    "; initial_layer_print_height = 0.20",
+                    "; CONFIG_BLOCK_END",
+                    "M83",
+                    "; CHANGE_LAYER",
+                    "; Z_HEIGHT:0.20",
+                    "; LAYER_HEIGHT:0.20",
+                    "; FEATURE: Outer wall",
+                    *_rect_loop(10.15, 10.15, 29.85, 29.85),
+                    "; FEATURE: Inner wall",
+                    *_rect_loop(10.65, 10.65, 29.35, 29.35),
+                    "; CHANGE_LAYER",
+                    "; Z_HEIGHT:0.40",
+                    "; LAYER_HEIGHT:0.20",
+                    "; FEATURE: Outer wall",
+                    *_rect_loop(10.00, 10.00, 30.00, 30.00),
+                    "; FEATURE: Inner wall",
+                    *_rect_loop(10.45, 10.45, 29.55, 29.55),
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        rep_good = printability.analyze_gcode(good_path)
+        self.assertGreater(rep_good["adhesion"]["first_transition"]["min_overlap_mm"], 0.25)
+        self.assertEqual(rep_good["adhesion"]["first_transition"]["undercut_mm"], 0.0)
+        self.assertNotIn("first_transition_undercut", {f["code"] for f in rep_good["flags"]})
+
+    def test_crossing_infill_high_speed_advisory(self):
+        def make_case(name: str, pattern: str, speed: int, flow: float) -> dict:
+            p = self.root / f"{name}.gcode"
+            p.write_text(
+                "\n".join(
+                    [
+                        "; HEADER_BLOCK_START",
+                        "; BambuStudio test",
+                        "; line_width = 0.42",
+                        f"; sparse_infill_pattern = {pattern}",
+                        f"; sparse_infill_speed = {speed}",
+                        f"; filament_max_volumetric_speed = {flow}",
+                        "; CONFIG_BLOCK_END",
+                        "M83",
+                        "; CHANGE_LAYER",
+                        "; Z_HEIGHT:0.20",
+                        "; LAYER_HEIGHT:0.20",
+                        "; FEATURE: Outer wall",
+                        *_rect_loop(10, 10, 30, 30),
+                        "; FEATURE: Inner wall",
+                        *_rect_loop(10.5, 10.5, 29.5, 29.5),
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            return printability.analyze_gcode(p)
+
+        fast_grid = make_case("fast_grid", "grid", 270, 21.0)
+        self.assertIn(
+            "crossing_infill_high_speed", {f["code"] for f in fast_grid["flags"]}
+        )
+
+        fast_gyroid = make_case("fast_gyroid", "gyroid", 270, 21.0)
+        self.assertNotIn(
+            "crossing_infill_high_speed", {f["code"] for f in fast_gyroid["flags"]}
+        )
+
+        derated_grid = make_case("derated_grid", "grid", 120, 14.0)
+        self.assertNotIn(
+            "crossing_infill_high_speed", {f["code"] for f in derated_grid["flags"]}
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

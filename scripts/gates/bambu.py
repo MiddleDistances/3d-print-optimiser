@@ -27,9 +27,16 @@ from collections import defaultdict
 from pathlib import Path
 
 from arcs import points
+import archive
 import defaults
 from archive import sha256 as digest
 import printability
+import reliable
+
+MIXED_SCALE_WARNING = (
+    "Mixed-scale plate: tiny part (<250 mm²) shares a plate with a ≥10× larger part; "
+    "consider splitting tiny keys/pins onto a separate precision plate"
+)
 
 ENGINE = defaults.engine()
 FIELDS = """printer_settings_id print_settings_id filament_settings_id nozzle_diameter
@@ -255,6 +262,11 @@ def inspect_project(path: Path):
     max_vol_num = (
         float(max_vol_val[0]) if isinstance(max_vol_val, list) else float(max_vol_val)
     )
+    mixed_scale_plate = False
+    try:
+        mixed_scale_plate = bool(archive.audit_archive(path).get("mixed_scale_plate"))
+    except ValueError:
+        pass
     filament_meta = {
         "filament_count": n_fil,
         "filament_ids": list(cfg["filament_settings_id"]),
@@ -266,6 +278,7 @@ def inspect_project(path: Path):
         "layer_height": float(expected["layer_height"]),
         "line_width": default_lw,
         "gui_parity_missing": gui_parity_missing,
+        "mixed_scale_plate": mixed_scale_plate,
         "feature_line_widths": {
             "Outer wall": _f("outer_wall_line_width", default_lw),
             "Inner wall": _f("inner_wall_line_width", default_lw),
@@ -760,6 +773,7 @@ def verify(
     include_gcode_stats: bool = False,
     include_printability: bool = False,
     history_summary: dict | None = None,
+    reliability_audit: dict | None = None,
 ) -> dict:
     version, expected, objects, filament_meta = project
     r = json.loads((folder / "slice.json").read_text())
@@ -845,6 +859,8 @@ def verify(
         warnings.append(
             f"GUI parity risk: {missing_str} missing from different_settings_to_system[0]"
         )
+    if filament_meta.get("mixed_scale_plate"):
+        warnings.append(MIXED_SCALE_WARNING)
     for err_line in (r.get("stderr_tail") or "").splitlines():
         if _STDERR_ERR_RE.search(err_line) and "T65535" not in err_line:
             warnings.append(f"stderr: {err_line.strip()}")
@@ -890,6 +906,8 @@ def verify(
         out["history_calibration"] = history_mod.apply_bias(
             seconds, grams, history_summary
         )
+    if reliability_audit is not None:
+        out["reliability_audit"] = reliability_audit
     return out
 
 
@@ -901,6 +919,7 @@ def _slice_once(
     include_gcode_stats: bool,
     include_printability: bool = False,
     history_summary: dict | None = None,
+    reliability_audit: dict | None = None,
 ) -> dict:
     sha = digest(path)
     project = inspect_project(path)
@@ -919,6 +938,7 @@ def _slice_once(
                 include_gcode_stats,
                 include_printability,
                 history_summary,
+                reliability_audit,
             ),
             cached=True,
             evidence=str(dest),
@@ -937,6 +957,7 @@ def _slice_once(
                 include_gcode_stats,
                 include_printability,
                 history_summary,
+                reliability_audit,
             )
             try:
                 stage.rename(dest)
@@ -951,6 +972,7 @@ def _slice_once(
                             include_gcode_stats,
                             include_printability,
                             history_summary,
+                            reliability_audit,
                         ),
                         cached=True,
                         evidence=str(dest),
@@ -970,6 +992,7 @@ def _slice_once(
         include_gcode_stats,
         include_printability,
         history_summary,
+        reliability_audit,
     )
     return dict(row, cached=False, evidence=str(run_dir))
 
@@ -986,6 +1009,7 @@ def evaluate(
     export_patched: Path | None,
     include_printability: bool = False,
     history_path: Path | None = None,
+    reliability_mode: str | None = None,
 ) -> dict:
     if export_patched is not None and export_patched.exists():
         raise FileExistsError(
@@ -1030,6 +1054,13 @@ def evaluate(
 
         _, _, objects, _ = inspect_project(work_path)
         skip_ids = resolve_skip_ids(objects, only_targets)
+        rel_audit = (
+            reliable.audit_project(
+                work_path, precision=(reliability_mode == "precision")
+            )
+            if reliability_mode
+            else None
+        )
 
         if repeats <= 1:
             row = _slice_once(
@@ -1040,6 +1071,7 @@ def evaluate(
                 include_gcode_stats=include_gcode_stats,
                 include_printability=include_printability,
                 history_summary=history_summary,
+                reliability_audit=rel_audit,
             )
             if skip_ids:
                 row["skipped_identify_ids"] = skip_ids
@@ -1054,6 +1086,7 @@ def evaluate(
                 include_gcode_stats=include_gcode_stats,
                 include_printability=include_printability,
                 history_summary=history_summary,
+                reliability_audit=rel_audit,
             )
             for _ in range(repeats)
         ]
@@ -1133,6 +1166,17 @@ def main() -> int:
         default=None,
         help="Optional print-history.jsonl for advisory time/mass bias calibration",
     )
+    rel_group = parser.add_mutually_exclusive_group()
+    rel_group.add_argument(
+        "--check-reliable",
+        action="store_true",
+        help="Attach advisory P2S reliable profile audit (0.24 mm, 14 mm³/s, gyroid, >=5 top shells)",
+    )
+    rel_group.add_argument(
+        "--check-precision",
+        action="store_true",
+        help="Attach advisory P2S precision profile audit (0.16 mm, 10 mm³/s, slow L1)",
+    )
     parser.add_argument(
         "--export-patched",
         type=Path,
@@ -1160,10 +1204,16 @@ def main() -> int:
             + digest(Path(defaults.__file__))
             + digest(Path(__file__).with_name("archive.py"))
             + digest(Path(__file__).with_name("printability.py"))
+            + digest(Path(__file__).with_name("reliable.py"))
         ).encode()
     ).hexdigest()[:24]
     cache = args.cache.resolve() / engine_sha / code_sig
     cache.mkdir(parents=True, exist_ok=True)
+    reliability_mode = (
+        "precision"
+        if args.check_precision
+        else ("reliable" if args.check_reliable else None)
+    )
 
     def run_item(path: Path) -> dict:
         try:
@@ -1179,6 +1229,7 @@ def main() -> int:
                 args.export_patched,
                 include_printability=args.printability,
                 history_path=args.history,
+                reliability_mode=reliability_mode,
             )
         except Exception as exc:
             row = {"error": f"{type(exc).__name__} {exc}"}
