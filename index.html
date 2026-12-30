@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3D Print Optimiser — Extrusion-Aware CAD &amp; Bambu Studio Skill</title>
+  <meta name="description" content="Give Codex a part, your Bambu Studio settings and the job it has to do. Compare print recipes, CAD edits and full assemblies through four automated gates before spending a spool.">
+  <meta property="og:title" content="3D Print Optimiser">
+  <meta property="og:description" content="Four-gate Bambu Studio slicing, G-code printability audit, orthotropic extrusion-path FEA, and assembly sweeps.">
+  <meta property="og:image" content="media/cover.png">
+  <style>
+    :root {
+      --bg: #0b141a;
+      --dot: #162734;
+      --surface: #101d26;
+      --surface-2: #0d1820;
+      --border: #223747;
+      --border-hi: #35546a;
+      --text: #f3f7fa;
+      --muted: #93aebf;
+      --dim: #678496;
+      --lime: #b5f542;
+      --mint: #62e6b8;
+      --blue: #7cb3e8;
+      --amber: #f5b041;
+      --radius: 14px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background-color: var(--bg);
+      background-image: radial-gradient(var(--dot) 1.2px, transparent 1.2px);
+      background-size: 24px 24px;
+      color: var(--text);
+      font: 16px/1.55 var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Top Nav */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      background: rgba(11, 20, 26, 0.86);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      height: 62px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      color: var(--text);
+      font: 700 14px/1 var(--mono);
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+    }
+    .brand:hover { text-decoration: none; }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font: 500 13px/1 var(--mono);
+      letter-spacing: 0.02em;
+    }
+    .nav-links a { color: var(--muted); transition: color .15s; }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+    .nav-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(181, 245, 66, 0.45);
+      background: rgba(181, 245, 66, 0.1);
+      color: var(--lime) !important;
+      font: 600 12px/1 var(--mono);
+      white-space: nowrap;
+    }
+    .nav-cta:hover { background: rgba(181, 245, 66, 0.18); text-decoration: none; }
+
+    /* Hero */
+    .hero {
+      padding: 54px 0 36px;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(98, 230, 184, 0.35);
+      background: rgba(98, 230, 184, 0.08);
+      color: var(--mint);
+      font: 600 11.5px/1 var(--mono);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+    }
+    .eyebrow .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--lime);
+      box-shadow: 0 0 10px var(--lime);
+    }
+    h1 {
+      margin: 0 0 16px;
+      font-size: clamp(32px, 5vw, 56px);
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      max-width: 18ch;
+    }
+    .hero-sub {
+      margin: 0 0 26px;
+      max-width: 66ch;
+      color: var(--muted);
+      font-size: clamp(16px, 1.8vw, 18px);
+    }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.25fr);
+      gap: 28px;
+      align-items: center;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 0 0 26px;
+    }
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .stat-val {
+      font: 700 clamp(20px, 2.4vw, 26px)/1.15 var(--mono);
+      color: var(--lime);
+      margin-bottom: 4px;
+    }
+    .stat:nth-child(2) .stat-val { color: var(--mint); }
+    .stat:nth-child(3) .stat-val { color: var(--blue); }
+    .stat-lbl {
+      font: 500 12px/1.35 var(--sans);
+      color: var(--muted);
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 18px;
+      border-radius: 10px;
+      font: 600 14px/1 var(--sans);
+      border: 1px solid var(--border-hi);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: transform .12s, background .15s, border-color .15s;
+    }
+    .btn:hover {
+      background: #172b38;
+      border-color: var(--blue);
+      text-decoration: none;
+      transform: translateY(-1px);
+    }
+    .btn-primary {
+      background: var(--lime);
+      border-color: var(--lime);
+      color: #091217;
+    }
+    .btn-primary:hover {
+      background: #c8fb69;
+      border-color: #c8fb69;
+      color: #091217;
+    }
+
+    /* Hero video stage */
+    .stage {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45);
+    }
+    .stage-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .seg-group {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: 600 12px/1 var(--mono);
+      padding: 7px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background .15s, color .15s;
+    }
+    .seg-btn.active {
+      background: rgba(181, 245, 66, 0.16);
+      color: var(--lime);
+    }
+    .stage-note {
+      font: 500 11.5px/1 var(--mono);
+      color: var(--dim);
+    }
+    .video-frame {
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #070e13;
+      border: 1px solid #1b2f3d;
+      aspect-ratio: 16 / 9;
+    }
+    .video-frame video {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      background: #070e13;
+    }
+
+    /* Sections */
+    section.block {
+      padding: 48px 0 18px;
+      border-top: 1px solid rgba(34, 55, 71, 0.65);
+      margin-top: 30px;
+    }
+    .sec-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+    .sec-kicker {
+      font: 600 12px/1 var(--mono);
+      letter-spacing: 0.08em;
+      color: var(--mint);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    h2 {
+      margin: 0;
+      font-size: clamp(24px, 3vw, 34px);
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+    }
+    .sec-desc {
+      margin: 8px 0 0;
+      color: var(--muted);
+      max-width: 66ch;
+      font-size: 15px;
+    }
+
+    /* Video Gallery */
+    .media-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color .18s, transform .18s;
+    }
+    .card:hover {
+      border-color: var(--border-hi);
+      transform: translateY(-2px);
+    }
+    .card-media {
+      background: #070e13;
+      border-bottom: 1px solid var(--border);
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      position: relative;
+    }
+    .card-media video,
+    .card-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .card-body {
+      padding: 16px 18px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+    .pill {
+      display: inline-flex;
+      align-self: flex-start;
+      font: 600 11px/1 var(--mono);
+      letter-spacing: 0.05em;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: rgba(124, 179, 232, 0.12);
+      border: 1px solid rgba(124, 179, 232, 0.35);
+      color: var(--blue);
+      margin-bottom: 4px;
+    }
+    .pill.lime {
+      background: rgba(181, 245, 66, 0.11);
+      border-color: rgba(181, 245, 66, 0.38);
+      color: var(--lime);
+    }
+    .pill.mint {
+      background: rgba(98, 230, 184, 0.11);
+      border-color: rgba(98, 230, 184, 0.38);
+      color: var(--mint);
+    }
+    .card h3 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.25;
+    }
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    /* Explorer embed */
+    .explorer-shell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    }
+    .explorer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 18px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      font: 500 12.5px/1 var(--mono);
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+    .explorer-iframe {
+      display: block;
+      width: 100%;
+      height: 760px;
+      border: 0;
+      background: #09141a;
+    }
+
+    /* Blueprints Gallery */
+    .bp-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .bp-card {
+      cursor: zoom-in;
+      padding: 0;
+      text-align: left;
+      font: inherit;
+      color: inherit;
+    }
+    .bp-card:nth-child(1),
+    .bp-card:nth-child(2) {
+      grid-column: span 1;
+    }
+    .bp-grid .bp-wide {
+      grid-column: span 2;
+    }
+    .zoom-hint {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: rgba(11, 20, 26, 0.84);
+      border: 1px solid var(--border-hi);
+      color: var(--text);
+      font: 600 11px/1 var(--mono);
+      pointer-events: none;
+    }
+
+    /* Lightbox Dialog */
+    dialog.lightbox {
+      width: min(1240px, 94vw);
+      max-height: 92vh;
+      margin: auto;
+      padding: 0;
+      border: 1px solid var(--border-hi);
+      border-radius: 16px;
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.72);
+      overflow: hidden;
+    }
+    dialog.lightbox::backdrop {
+      background: rgba(5, 10, 14, 0.84);
+      backdrop-filter: blur(6px);
+    }
+    .lb-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+    }
+    .lb-title {
+      font: 600 13px/1.3 var(--mono);
+      color: var(--text);
+    }
+    .lb-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .lb-btn {
+      border: 1px solid var(--border-hi);
+      background: var(--surface);
+      color: var(--text);
+      font: 600 12px/1 var(--mono);
+      padding: 7px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .lb-btn:hover { background: #19303f; text-decoration: none; }
+    .lb-body {
+      padding: 14px;
+      background: #070e13;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      overflow: auto;
+      max-height: calc(92vh - 56px);
+    }
+    .lb-body img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 8px;
+      display: block;
+    }
+    .lb-cap {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--muted);
+      text-align: center;
+      max-width: 80ch;
+    }
+
+    /* Prompts & Install */
+    .tab-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font: 600 13px/1 var(--mono);
+      padding: 10px 14px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .tab-btn.active {
+      border-color: var(--lime);
+      background: rgba(181, 245, 66, 0.12);
+      color: var(--lime);
+    }
+    .prompt-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .prompt-panel { display: none; }
+    .prompt-panel.active { display: grid; }
+    .prompt-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .prompt-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .prompt-title {
+      font: 600 15px/1.3 var(--sans);
+      color: var(--text);
+    }
+    .prompt-tool {
+      font: 500 11.5px/1.3 var(--mono);
+      color: var(--mint);
+      margin-top: 3px;
+    }
+    .copy-btn {
+      flex-shrink: 0;
+      border: 1px solid var(--border-hi);
+      background: var(--surface-2);
+      color: var(--text);
+      font: 600 11.5px/1 var(--mono);
+      padding: 7px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .copy-btn:hover { border-color: var(--lime); color: var(--lime); }
+    .copy-btn.copied {
+      border-color: var(--lime);
+      background: rgba(181, 245, 66, 0.16);
+      color: var(--lime);
+    }
+    pre.code {
+      margin: 0;
+      padding: 13px 14px;
+      border-radius: 9px;
+      background: #081016;
+      border: 1px solid #1b2f3d;
+      color: #d7e6ef;
+      font: 12.5px/1.55 var(--mono);
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-x: auto;
+    }
+
+    .install-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: 22px;
+      align-items: start;
+    }
+    .req-list {
+      margin: 12px 0 0;
+      padding-left: 18px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .req-list li { margin-bottom: 8px; }
+    .req-list strong { color: var(--text); }
+
+    /* FEA Validation Grid & Table */
+    .fea-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .fea-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .fea-card h3 {
+      margin: 0 0 6px;
+      font-size: 17px;
+      line-height: 1.3;
+    }
+    .fea-sub {
+      margin: 0 0 14px;
+      font: 500 12.5px/1.5 var(--mono);
+      color: var(--muted);
+    }
+    .mat-table {
+      width: 100%;
+      border-collapse: collapse;
+      font: 500 13px/1.45 var(--mono);
+      margin-bottom: 14px;
+    }
+    .mat-table th,
+    .mat-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid #1b2f3d;
+      text-align: left;
+    }
+    .mat-table th {
+      color: var(--dim);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: var(--surface-2);
+    }
+    .mat-table td.num {
+      text-align: right;
+      color: var(--text);
+      font-weight: 600;
+    }
+    .mat-table tr:last-child td { border-bottom: 0; }
+    .mat-table .hl { color: var(--lime); }
+    .mat-table .hl-mint { color: var(--mint); }
+    .basis-box {
+      padding: 12px 14px;
+      border-radius: 9px;
+      background: #081016;
+      border: 1px solid #1b2f3d;
+      font: 500 12.5px/1.55 var(--mono);
+      color: var(--muted);
+    }
+    .basis-box strong { color: var(--text); }
+    .src-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin: 0 0 16px;
+      padding: 0;
+      list-style: none;
+    }
+    .src-item {
+      padding: 13px 14px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid #1c3140;
+    }
+    .src-tag {
+      font: 600 10.5px/1 var(--mono);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--mint);
+      margin-bottom: 5px;
+    }
+    .src-title {
+      font: 600 14px/1.35 var(--sans);
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+    .src-meta {
+      font: 500 12px/1.5 var(--mono);
+      color: var(--muted);
+      word-break: break-word;
+    }
+    .chip-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .chip-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 10px;
+      border-radius: 7px;
+      background: #081016;
+      border: 1px solid var(--border);
+      color: var(--blue);
+      font: 600 11.5px/1 var(--mono);
+      transition: border-color .15s, color .15s;
+    }
+    .chip-link:hover {
+      border-color: var(--lime);
+      color: var(--lime);
+      text-decoration: none;
+    }
+    .boundary-note {
+      margin: 16px 0 0;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: rgba(245, 176, 65, 0.07);
+      border: 1px solid rgba(245, 176, 65, 0.3);
+      color: #dfd3bd;
+      font-size: 13.5px;
+      line-height: 1.5;
+    }
+    .boundary-note strong { color: var(--amber); }
+
+    footer.site-foot {
+      margin-top: 56px;
+      padding: 26px 0 42px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      font: 500 12.5px/1.6 var(--mono);
+      color: var(--dim);
+    }
+    .foot-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .hero-grid,
+      .install-card,
+      .fea-grid { grid-template-columns: 1fr; }
+      .bp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .bp-grid .bp-wide { grid-column: span 2; }
+    }
+    @media (max-width: 720px) {
+      .wrap { padding: 0 16px; }
+      .nav-links a:not(.nav-cta) { display: none; }
+      .hero { padding: 30px 0 24px; }
+      .stats { grid-template-columns: 1fr; gap: 10px; }
+      .media-grid,
+      .prompt-grid,
+      .bp-grid { grid-template-columns: 1fr; }
+      .bp-grid .bp-wide { grid-column: span 1; }
+      .explorer-iframe { height: 920px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#">
+        <svg width="28" height="16" viewBox="0 0 28 16" aria-hidden="true">
+          <polygon points="4,0 9,0 5,16 0,16" fill="#b5f542"/>
+          <polygon points="13,0 18,0 14,16 9,16" fill="#b5f542"/>
+          <polygon points="22,0 27,0 23,16 18,16" fill="#b5f542"/>
+        </svg>
+        3D PRINT OPTIMISER
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#videos">Videos</a>
+        <a href="#explorer">Explorer</a>
+        <a href="#blueprints">Blueprints</a>
+        <a href="#validation">Validation</a>
+        <a href="#prompts">Prompts</a>
+        <a href="#install">Install</a>
+        <a class="nav-cta" href="https://github.com/MiddleDistances/3d-print-optimiser" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="hero-grid">
+        <div>
+          <div class="eyebrow"><span class="dot"></span>Four-Gate Bambu Studio &amp; Extrusion FEA</div>
+          <h1>Cut infill in half. Stiffen the print by 44%.</h1>
+          <p class="hero-sub">
+            Give Codex a part, your saved Bambu Studio settings, and the job it has to do. Compare print recipes, CAD edits, and multi-part assemblies across actual deposited extrusion paths before spending a spool. Never sends a print automatically.
+          </p>
+          <div class="stats">
+            <div class="stat">
+              <div class="stat-val">+44%</div>
+              <div class="stat-lbl">Simulated bending stiffness on RC deck</div>
+            </div>
+            <div class="stat">
+              <div class="stat-val">+49%</div>
+              <div class="stat-lbl">Simulated twist stiffness (5.21 vs 7.49 mm)</div>
+            </div>
+            <div class="stat">
+              <div class="stat-val">+5m 14s</div>
+              <div class="stat-lbl">Extra print time (+22.16 g PLA placed where it works)</div>
+            </div>
+          </div>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="#explorer">Live 26-Trial Explorer</a>
+            <a class="btn" href="https://github.com/MiddleDistances/3d-print-optimiser" target="_blank" rel="noopener">GitHub Repo</a>
+            <a class="btn" href="https://github.com/MiddleDistances/3d-print-optimiser/archive/refs/heads/main.zip">Download ZIP</a>
+          </div>
+        </div>
+
+        <div class="stage">
+          <div class="stage-bar">
+            <div class="seg-group" role="tablist" aria-label="Hero video switcher">
+              <button class="seg-btn active" type="button" data-hero-src="media/demo.mp4" data-hero-note="23-sec film · H.264 1280×720">23-sec Full Demo</button>
+              <button class="seg-btn" type="button" data-hero-src="media/hero.mp4" data-hero-note="Actual Bambu Studio extrusion wipe">Deck Path Wipe</button>
+            </div>
+            <span class="stage-note" id="hero-note">23-sec film · H.264 1280×720</span>
+          </div>
+          <div class="video-frame">
+            <video id="hero-video" controls autoplay loop muted playsinline poster="media/cover.png">
+              <source src="media/demo.mp4" type="video/mp4">
+            </video>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Native H.264 Video Gallery -->
+    <section class="block" id="videos">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">01 / Native H.264 Playback</div>
+          <h2>Every gate in motion — zero GIF banding</h2>
+          <p class="sec-desc">Smooth, hardware-decoded MP4 reels from real workspace CAD, Bambu Studio slices, orthotropic C3D8 bead solves, and multi-solver benchmarks.</p>
+        </div>
+      </div>
+
+      <div class="media-grid">
+        <article class="card">
+          <div class="card-media">
+            <video autoplay loop muted playsinline controls preload="metadata">
+              <source src="media/component-cutaway.mp4" type="video/mp4">
+            </video>
+          </div>
+          <div class="card-body">
+            <span class="pill lime">REAL COMPONENT CUTAWAYS</span>
+            <h3>Flywheel Racer, Brutalist &amp; Mako GT-RS</h3>
+            <p>Blueprint scan reveals across real workspace builds: 26:14 bevel-gear flywheel drivetrain, tool-less split-barb snap-fit axles, and 35-solid zero-clash STEP aero kit.</p>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-media">
+            <video autoplay loop muted playsinline controls preload="metadata">
+              <source src="media/orient-scan.mp4" type="video/mp4">
+            </video>
+          </div>
+          <div class="card-body">
+            <span class="pill mint">ORIENTATION SCANNER</span>
+            <h3>Rank 6 print orientations before slicing</h3>
+            <p><code>scripts/orient.py</code> checks manifoldness and ranks +Z/−Z/+X/−X/+Y/−Y by bed contact, &gt;45° overhangs, height, and Z-axis layer tension before exporting at Z = 0.</p>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-media">
+            <video autoplay loop muted playsinline controls preload="metadata">
+              <source src="media/extrusion.mp4" type="video/mp4">
+            </video>
+          </div>
+          <div class="card-body">
+            <span class="pill">LAYER 10 TOOLPATHS · Z = 2.72 MM</span>
+            <h3>Stock 15% grid vs. revised 8% perimeter skin</h3>
+            <p>Rendered directly from Bambu Studio G-code moves. Cutting infill almost in half while adding 3 walls and 4 face shells sent plastic where bending loads live.</p>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-media">
+            <video autoplay loop muted playsinline controls preload="metadata">
+              <source src="media/deformation.mp4" type="video/mp4">
+            </video>
+          </div>
+          <div class="card-body">
+            <span class="pill">ORTHOTROPIC BEAD FEA · 5× MAGNIFIED</span>
+            <h3>Side-by-side blocked-wheel deflection</h3>
+            <p>Simulated blocked-wheel movement fell from 7.49 mm to 5.21 mm (−30.5%), while flagging a +15.4% rise in 99th-percentile layer-opening stress at the lap joint.</p>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-media">
+            <video autoplay loop muted playsinline controls preload="metadata">
+              <source src="media/race.mp4" type="video/mp4">
+            </video>
+          </div>
+          <div class="card-body">
+            <span class="pill mint">26-TRIAL PARETO FRONT</span>
+            <h3>Time vs. deflection across all 26 deck trials</h3>
+            <p>Bubble size tracks filament mass. Low-infill skins won on the flat deck — and backfired on shear-loaded bearing towers, where 4 walls and 25% grid won.</p>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-media">
+            <video autoplay loop muted playsinline controls preload="metadata">
+              <source src="media/solver-compete.mp4" type="video/mp4">
+            </video>
+          </div>
+          <div class="card-body">
+            <span class="pill lime">9 SOLVERS · 30 SEEDS · 491 CPU-S</span>
+            <h3>Head-to-head optimisation benchmark</h3>
+            <p>Greedy, beam search, NSGA-II, CMA-ES, CPPN-NEAT, reduced SIMP, MAP-Elites, Bayesian optimisation, and seeded random search competing on 48 Mako 611 chassis variants.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Live Embedded 26-Trial Explorer -->
+    <section class="block" id="explorer">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">02 / Interactive Trade-Off Explorer</div>
+          <h2>Pick your own winner across 26 trials</h2>
+          <p class="sec-desc">Slide the time and filament budgets below — try <strong>150 min / 120 g</strong> first, then <strong>158 min / 145 g</strong> — or click any dot to inspect its recipe and stiffness gain.</p>
+        </div>
+        <a class="btn" href="media/explorer.html" target="_blank" rel="noopener">Open Fullscreen ↗</a>
+      </div>
+
+      <div class="explorer-shell">
+        <div class="explorer-bar">
+          <span>LIVE EMBED · media/explorer.html (standalone offline-ready)</span>
+          <span>2.5 mm coarse screen · Bambu P2S 0.4 mm PLA Basic</span>
+        </div>
+        <iframe class="explorer-iframe" src="media/explorer.html" title="Interactive 26-trial Mako 611 deck explorer" loading="lazy"></iframe>
+      </div>
+    </section>
+
+    <!-- Technical Blueprints Gallery -->
+    <section class="block" id="blueprints">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">03 / Technical Blueprints</div>
+          <h2>Architecture, printability, fit &amp; real builds</h2>
+          <p class="sec-desc">Full 24-bit RGB plates with zero gradient banding. Tap any blueprint to inspect full-resolution callouts.</p>
+        </div>
+      </div>
+
+      <div class="bp-grid">
+        <button class="card bp-card bp-wide" type="button" data-lb-src="media/component-showcase.png" data-lb-title="07 / MULTI-PART COMPONENT BUILDS" data-lb-cap="Four verified workspace assemblies: Claude Flywheel Racer (26:14 bevel + 4.13× flywheel), Claude Ricochet Mini (single P2S plate + stepped spring coupon), Cassette-Punk 6×6 Pod (3 monochrome four-gate plates, 0 s supports), and Tactile Brutalist (12 tool-less snap-fit PLA parts).">
+          <div class="card-media">
+            <img src="media/component-showcase.png" alt="Four-build technical showcase featuring Flywheel Racer, Ricochet Mini, Cassette-Punk 6x6 Pod, and Tactile Brutalist" loading="lazy">
+            <span class="zoom-hint">ZOOM ⤢</span>
+          </div>
+          <div class="card-body">
+            <span class="pill lime">REAL MULTI-PART BUILDS</span>
+            <h3>Four-build component &amp; four-gate plate showcase</h3>
+            <p>Verified CAD dimensions, pre-print fit coupons, monochrome plate totals, and Gate 2 orthotropic FEA specs.</p>
+          </div>
+        </button>
+
+        <button class="card bp-card" type="button" data-lb-src="media/four-gates-diagram.png" data-lb-title="00 / FOUR-GATE PIPELINE" data-lb-cap="Gate 0 Fit & Assembly → Gate 1 Slice & Printability → Gate 2 Challenge FEA → Gate 3 Verify Plate, closed by the empirical print-history.jsonl calibration loop.">
+          <div class="card-media">
+            <img src="media/four-gates-diagram.png" alt="Four-gate architecture diagram from Gate 0 through Gate 3 with empirical history loop" loading="lazy">
+            <span class="zoom-hint">ZOOM ⤢</span>
+          </div>
+          <div class="card-body">
+            <span class="pill mint">PIPELINE</span>
+            <h3>Four gates before you commit a spool</h3>
+            <p>Fit, native Bambu CLI slice, dual-grid FEA challenge, and SHA-256 locked plate verification.</p>
+          </div>
+        </button>
+
+        <button class="card bp-card" type="button" data-lb-src="media/printability-checks.png" data-lb-title="04 / GATE 1 PRINTABILITY" data-lb-cap="Pure-stdlib G-code diagnostics in scripts/gates/printability.py catching unsupported roofs, unanchored bridges, single-perimeter walls, trapped supports, aligned Z-seams, and narrow bed contact.">
+          <div class="card-media">
+            <img src="media/printability-checks.png" alt="Six automated Gate 1 G-code printability failure checks" loading="lazy">
+            <span class="zoom-hint">ZOOM ⤢</span>
+          </div>
+          <div class="card-body">
+            <span class="pill">GATE 1 G-CODE AUDIT</span>
+            <h3>Six print failures caught before printing</h3>
+            <p>Inspects actual deposited moves for unsupported roofs, unanchored bridges, trapped supports, and thin walls.</p>
+          </div>
+        </button>
+
+        <button class="card bp-card" type="button" data-lb-src="media/fit-and-coupons.png" data-lb-title="05 / TOLERANCE & FIT" data-lb-cap="Nominal 22.00 mm 608 bearing vs. 22.16 mm printed PLA bore with elephant-foot chamfer, horizontal 45° teardrop profile, and watertight 5-step fit calibration coupon.">
+          <div class="card-media">
+            <img src="media/fit-and-coupons.png" alt="Nominal vs printed 608 bearing bore cross-section and 5-step calibration coupon" loading="lazy">
+            <span class="zoom-hint">ZOOM ⤢</span>
+          </div>
+          <div class="card-body">
+            <span class="pill mint">FIT &amp; COUPONS</span>
+            <h3>Separate nominal hardware from printed fit</h3>
+            <p>Flags nominal-equals-CAD traps and generates watertight 15-minute 5-step STL fit gauges with zero CAD deps.</p>
+          </div>
+        </button>
+
+        <button class="card bp-card" type="button" data-lb-src="media/assembly-sweeps.png" data-lb-title="06 / ASSEMBLY CHECKS" data-lb-cap="Swept 608 bearing insertion cylinder catching an intervening structural rib, alongside hex-driver tool access clearance and retained bearing seating contact lands.">
+          <div class="card-media">
+            <img src="media/assembly-sweeps.png" alt="CAD cutaway showing swept bearing insertion clash, hex-driver clearance, and retained seating land" loading="lazy">
+            <span class="zoom-hint">ZOOM ⤢</span>
+          </div>
+          <div class="card-body">
+            <span class="pill lime">SWEPT INSERTION</span>
+            <h3>A seated bearing can still be unbuildable</h3>
+            <p><code>scripts/assembly_checks.py</code> sweeps bearings, axles, and hex drivers from outside entry points to seated poses.</p>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <!-- FEA Material Data, Papers & Independent Validation -->
+    <section class="block" id="validation">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">04 / FEA Material Data, Papers &amp; Independent Validation</div>
+          <h2>Inspect every orthotropic constant &amp; source</h2>
+          <p class="sec-desc">Every Gate 2 orthotropic C3D8 bead solve uses published directional PLA constants and sensitivity bounds pinned in <code>references/pla-basic.json</code>.</p>
+        </div>
+      </div>
+
+      <div class="fea-grid">
+        <div class="fea-card">
+          <h3>Bambu PLA Basic · 9 Orthotropic Elastic Constants</h3>
+          <p class="fea-sub">references/pla-basic.json · XY in-plane (1, 2) vs. layer-build Z (3)</p>
+          <table class="mat-table" aria-label="Orthotropic elastic constants for Bambu PLA Basic">
+            <thead>
+              <tr>
+                <th>Constant</th>
+                <th style="text-align:right">Nominal</th>
+                <th style="text-align:right">Lower</th>
+                <th style="text-align:right">Upper</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>E1, E2 (in-plane XY)</td>
+                <td class="num hl">2580 MPa</td>
+                <td class="num">2360 MPa</td>
+                <td class="num">2800 MPa</td>
+              </tr>
+              <tr>
+                <td>E3 (build axis Z)</td>
+                <td class="num hl-mint">2060 MPa</td>
+                <td class="num">1890 MPa</td>
+                <td class="num">2230 MPa</td>
+              </tr>
+              <tr>
+                <td>Poisson ratios ν12 / ν13 / ν23</td>
+                <td class="num" colspan="3">0.32 &nbsp;/&nbsp; 0.31 &nbsp;/&nbsp; 0.255</td>
+              </tr>
+              <tr>
+                <td>Shear moduli G12, G13 / G23</td>
+                <td class="num" colspan="3">1019 MPa &nbsp;/&nbsp; 917 MPa</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="basis-box">
+            <strong>Coupon basis (ISO 527 dense printed):</strong> 100% fill · 220 °C nozzle · 35 °C bed · 200 mm/s · dried/annealed 55 °C × 8 h · density <strong>1.24 g/cm³</strong>.<br>
+            <strong>Gate 2 challenge:</strong> every finalist is re-solved on a finer bead grid and checked against <code>lower_moduli</code> (2360 / 1890 MPa) for rank stability.
+          </div>
+        </div>
+
+        <div class="fea-card">
+          <h3>Primary Papers, TDS &amp; Reproducible Solver Files</h3>
+          <p class="fea-sub">Audit the underlying literature, datasheet, and code directly</p>
+          <ul class="src-list">
+            <li class="src-item">
+              <div class="src-tag">Peer-Reviewed Paper · Shear &amp; Poisson (Table 4)</div>
+              <div class="src-title">
+                <a href="https://www.mdpi.com/2504-477X/8/2/55#tbl4" target="_blank" rel="noopener">
+                  Numerical and Experimental Characterisation of Polylactic Acid (PLA) Processed by Additive Manufacturing (AM): Bending and Tensile Tests ↗
+                </a>
+              </div>
+              <div class="src-meta">Journal of Composites Science 8(2), 55 (2024) · Table 4 (ν12, ν13, ν23, G12, G13, G23)</div>
+            </li>
+            <li class="src-item">
+              <div class="src-tag">Primary XY &amp; Z Moduli · Manufacturer TDS</div>
+              <div class="src-title">
+                <a href="https://wiki.bambulab.com/en/filament-acc/filament/pla-basic-tds" target="_blank" rel="noopener">
+                  Bambu Lab PLA Basic Technical Data Sheet (Wiki) ↗
+                </a>
+              </div>
+              <div class="src-meta">
+                ISO 527 XY/Z moduli · <a href="https://www.juntadeandalucia.es/educacion/eaprendizaje/wp-content/uploads/2026/04/L3P02-Filamentos-PLA.pdf" target="_blank" rel="noopener">Pinned PDF source ↗</a> (SHA-256 <code>9a15cc24…9db2039</code>)
+              </div>
+            </li>
+            <li class="src-item">
+              <div class="src-tag">Repository Data, Solver &amp; Trial Evidence</div>
+              <div class="chip-links">
+                <a class="chip-link" href="https://github.com/MiddleDistances/3d-print-optimiser/blob/main/references/pla-basic.json" target="_blank" rel="noopener">pla-basic.json ↗</a>
+                <a class="chip-link" href="https://github.com/MiddleDistances/3d-print-optimiser/blob/main/references/print-paths.md" target="_blank" rel="noopener">print-paths.md ↗</a>
+                <a class="chip-link" href="https://github.com/MiddleDistances/3d-print-optimiser/blob/main/scripts/gates/beads.py" target="_blank" rel="noopener">gates/beads.py ↗</a>
+                <a class="chip-link" href="https://github.com/MiddleDistances/3d-print-optimiser/blob/main/STUDY.md" target="_blank" rel="noopener">STUDY.md ↗</a>
+                <a class="chip-link" href="https://github.com/MiddleDistances/3d-print-optimiser/blob/main/media/trials.csv" target="_blank" rel="noopener">trials.csv ↗</a>
+                <a class="chip-link" href="https://github.com/MiddleDistances/3d-print-optimiser/blob/main/media/finalists.json" target="_blank" rel="noopener">finalists.json ↗</a>
+              </div>
+            </li>
+          </ul>
+          <p class="boundary-note">
+            <strong>Model boundary:</strong> comparative linear-elastic orthotropic model only — does not establish interlayer weld strength, creep, fatigue life, drop survival, or heat-deflection qualification without physical testing.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Copy-Paste Prompts -->
+    <section class="block" id="prompts">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">05 / Prompt Playbook</div>
+          <h2>Copy-paste prompts by level</h2>
+          <p class="sec-desc">Start with a 30-second pre-print audit or run a full multi-part assembly redesign. Every prompt maps directly to bundled scripts.</p>
+        </div>
+      </div>
+
+      <div class="tab-row" role="tablist" aria-label="Prompt difficulty levels">
+        <button class="tab-btn active" type="button" data-tab="lvl1">Level 1 · Everyday</button>
+        <button class="tab-btn" type="button" data-tab="lvl2">Level 2 · Functional Parts</button>
+        <button class="tab-btn" type="button" data-tab="lvl3">Level 3 · Assemblies &amp; Solvers</button>
+      </div>
+
+      <div class="prompt-grid prompt-panel active" id="lvl1">
+        <div class="prompt-card">
+          <div class="prompt-top">
+            <div>
+              <div class="prompt-title">Verify setup on a new machine</div>
+              <div class="prompt-tool">scripts/gates/defaults.py --doctor</div>
+            </div>
+            <button class="copy-btn" type="button">Copy</button>
+          </div>
+          <pre class="code">$3d-print-optimiser
+Check my local Bambu Studio, Python, and solver setup. Don't slice anything or read any printer logins.</pre>
+        </div>
+
+        <div class="prompt-card">
+          <div class="prompt-top">
+            <div>
+              <div class="prompt-title">Rank 6 build-plate orientations for an STL</div>
+              <div class="prompt-tool">scripts/orient.py --load-axis Z --export-stl</div>
+            </div>
+            <button class="copy-btn" type="button">Copy</button>
+          </div>
+          <pre class="code">$3d-print-optimiser
+Inspect bracket.stl for mesh issues and rank the best print orientations to minimize overhangs and avoid layer-line tension along the Z axis. Export the winning oriented STL seated at Z=0.</pre>
+        </div>
+
+        <div class="prompt-card">
+          <div class="prompt-top">
+            <div>
+              <div class="prompt-title">Pre-print G-code safety audit</div>
+              <div class="prompt-tool">scripts/gates/bambu.py --gcode-stats --printability</div>
+            </div>
+            <button class="copy-btn" type="button">Copy</button>
+          </div>
+          <pre class="code">$3d-print-optimiser
+Slice my plate.3mf as-is with my saved Bambu settings and audit the G-code for unsupported roofs, unanchored bridges, single-perimeter walls, trapped supports, aligned seams, or narrow bed contact.</pre>
+        </div>
+
+        <div class="prompt-card">
+          <div class="prompt-top">
+            <div>
+              <div class="prompt-title">Check bearing/screw fit &amp; build a 15-min coupon</div>
+              <div class="prompt-tool">scripts/fit.py check / coupon</div>
+            </div>
+            <button class="copy-btn" type="button">Copy</button>
+          </div>
+          <pre class="code">$3d-print-optimiser
+Check whether my 22.0 mm bore for a 608 bearing and 3.0 mm M3 screw holes have the right PLA printed allowances on a 0.4 mm nozzle, and generate a stepped fit-test coupon STL I can print first.</pre>
+        </div>
+      </div>
+
+      <div class="prompt-grid prompt-panel" id="lvl2">
+        <div class="prompt-card">
+          <div class="prompt-top">
+            <div>
+              <div class="prompt-title">Stiffen or lightweight a loaded part</div>
+              <div class="prompt-tool">scripts/lightweight.py · scripts/gates/pipeline.py</div>
+            </div>
+            <button class="copy-btn" type="button">Copy</button>
+          </div>
+          <pre class="code">$3d-print-optimiser
+Make this chassis deck stiffer. Keep the mounting holes and belt clearance. Use my printer settings. I can afford six extra minutes and 25 g of PLA. Show me what wins, where it might crack, and what you couldn't verify.</pre>
+        </div>
+
+        <div class="prompt-card">
+          <div class="prompt-top">
+            <div>
+              <div class="prompt-title">Fix a tab or boss that snaps under load</div>
+              <div class="prompt-tool">scripts/relieve.py · references/risers.md</div>
+            </div>
+            <button class="copy-btn" type="button">Copy</button>
+          </div>
+          <pre class="code">$3d-print-optimiser
+This mount cracks beside the lower M3 boss under a 15 N pull. Keep the bolt pattern and screwdriver clearance. Compare a fillet, a gusset, and an extra wall, and show where stress moves next.</pre>
+        </div>
+
+        <div class="prompt-card">
+          <div class="prompt-top">
+            <div>
+              <div class="prompt-title">Audit multicolour PLA plate time &amp; purge cost</div>
+              <div class="prompt-tool">scripts/gates/bambu.py (existing .3mf)</div>
+            </div>
+            <button class="copy-btn" type="button">Copy</button>
+          </div>
+          <pre class="code">$3d-print-optimiser
+Compare my two-colour PLA Basic plate with different wall and infill recipes. Preserve every object's colour assignment and break out per-filament grams, filament changes, and prime-tower time.</pre>
+        </div>
+
+        <div class="prompt-card">
+          <div class="prompt-top">
+            <div>
+              <div class="prompt-title">Calibrate future estimates from real prints</div>
+              <div class="prompt-tool">scripts/history.py append / summary</div>
+            </div>
+            <button class="copy-btn" type="button">Copy</button>
+          </div>
+          <pre class="code">$3d-print-optimiser
+Log my completed print to print-history.jsonl: predicted 157 min / 145 g, actual 169 min / 148 g, and the 608 bearing fit best at +0.18 mm. Summarize my P2S PLA Basic bias so far.</pre>
+        </div>
+      </div>
+
+      <div class="prompt-grid prompt-panel" id="lvl3">
+        <div class="prompt-card">
+          <div class="prompt-top">
+            <div>
+              <div class="prompt-title">Verify bearing insertion, tool access &amp; seating</div>
+              <div class="prompt-tool">scripts/assembly_checks.py</div>
+            </div>
+            <button class="copy-btn" type="button">Copy</button>
+          </div>
+          <pre class="code">$3d-print-optimiser
+Check this installed STEP assembly for static clashes, swept 608 bearing insertion paths from the outside, M3 hex-driver clearance along each screw axis, and retained bearing shoulders.</pre>
+        </div>
+
+        <div class="prompt-card">
+          <div class="prompt-top">
+            <div>
+              <div class="prompt-title">Redesign a multi-part assembly around fixed datums</div>
+              <div class="prompt-tool">scripts/assembly_search.py</div>
+            </div>
+            <button class="copy-btn" type="button">Copy</button>
+          </div>
+          <pre class="code">$3d-print-optimiser
+Hold only these eight bearing centres fixed within 0.05 mm. Free the frame, cradles, and coupled joint fasteners, verify insertion and seating on every variant, and show the passing assemblies in 3D.</pre>
+        </div>
+
+        <div class="prompt-card">
+          <div class="prompt-top">
+            <div>
+              <div class="prompt-title">Benchmark all 9 optimisation solvers head-to-head</div>
+              <div class="prompt-tool">scripts/compete.py --replay</div>
+            </div>
+            <button class="copy-btn" type="button">Copy</button>
+          </div>
+          <pre class="code">$3d-print-optimiser
+Replay greedy, beam search, NSGA-II, CMA-ES, CPPN-NEAT, reduced SIMP, MAP-Elites, Bayesian optimisation, and seeded random search on this frozen design-space grid with a 12-evaluation budget and 30 seeds.</pre>
+        </div>
+
+        <div class="prompt-card">
+          <div class="prompt-top">
+            <div>
+              <div class="prompt-title">Inventory old 3MFs or compare OpenFOAM ducts</div>
+              <div class="prompt-tool">scripts/inventory.py · scripts/simulate.py --airflow</div>
+            </div>
+            <button class="copy-btn" type="button">Copy</button>
+          </div>
+          <pre class="code">$3d-print-optimiser
+Inventory all .3mf projects in ./prints without slicing them, list the printer/filament settings used, and compare our completed OpenFOAM duct cases for pressure drop and outlet flow balance.</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quick Install -->
+    <section class="block" id="install">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">06 / Quick Install</div>
+          <h2>Install into Codex in 15 seconds</h2>
+          <p class="sec-desc">Public repository — clone directly with <code>git</code> or <code>gh</code>, start a fresh Codex session, and invoke <code>$3d-print-optimiser</code>.</p>
+        </div>
+      </div>
+
+      <div class="install-card">
+        <div>
+          <div class="prompt-top" style="margin-bottom:10px">
+            <div class="prompt-title">Clone &amp; run preflight doctor</div>
+            <button class="copy-btn" type="button" data-copy-target="install-cmd">Copy</button>
+          </div>
+          <pre class="code" id="install-cmd">mkdir -p ~/.agents/skills
+git clone https://github.com/MiddleDistances/3d-print-optimiser.git ~/.agents/skills/3d-print-optimiser
+
+# Verify local Python, Bambu Studio, and solvers (no printer login read)
+python3 -B ~/.agents/skills/3d-print-optimiser/scripts/gates/defaults.py --doctor</pre>
+        </div>
+        <div>
+          <div class="prompt-title">What you need per level</div>
+          <ul class="req-list">
+            <li><strong>Level 1 (orientation, fit coupons, G-code audit, slicing):</strong> Python 3.11+ standard library and local Bambu Studio. No printer login required.</li>
+            <li><strong>Level 2–3 (four-gate FEA &amp; assembly search):</strong> NumPy + SciPy for the bundled orthotropic C3D8 solver, plus CadQuery/build123d/trimesh for editable CAD variants.</li>
+            <li><strong>Validated baseline:</strong> Bambu Lab P2S, 0.4 mm nozzle, Bambu PLA Basic (single- and multi-filament `.3mf` plates), Textured PEI on macOS.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-foot">
+      <div>Independent project · Bambu Studio runs locally and is not redistributed · Never auto-prints</div>
+      <div class="foot-links">
+        <a href="https://github.com/MiddleDistances/3d-print-optimiser/blob/main/README.md" target="_blank" rel="noopener">README</a>
+        <a href="https://github.com/MiddleDistances/3d-print-optimiser/blob/main/PRFAQ.md" target="_blank" rel="noopener">PRFAQ</a>
+        <a href="https://github.com/MiddleDistances/3d-print-optimiser/blob/main/STUDY.md" target="_blank" rel="noopener">STUDY</a>
+        <a href="https://github.com/MiddleDistances/3d-print-optimiser/blob/main/SKILL.md" target="_blank" rel="noopener">SKILL.md</a>
+        <a href="media/explorer.html" target="_blank" rel="noopener">Explorer</a>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Native Click-to-Zoom Lightbox -->
+  <dialog class="lightbox" id="lightbox" aria-label="Blueprint preview">
+    <div class="lb-head">
+      <span class="lb-title" id="lb-title"></span>
+      <div class="lb-actions">
+        <a class="lb-btn" id="lb-open" href="#" target="_blank" rel="noopener">Open Full PNG ↗</a>
+        <button class="lb-btn" type="button" id="lb-close">Close [Esc]</button>
+      </div>
+    </div>
+    <div class="lb-body">
+      <img id="lb-img" src="" alt="">
+      <p class="lb-cap" id="lb-cap"></p>
+    </div>
+  </dialog>
+
+  <script>
+    // Hero video switcher
+    const heroVideo = document.getElementById('hero-video');
+    const heroNote = document.getElementById('hero-note');
+    document.querySelectorAll('[data-hero-src]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-hero-src]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const src = btn.dataset.heroSrc;
+        heroNote.textContent = btn.dataset.heroNote;
+        heroVideo.pause();
+        heroVideo.src = src;
+        heroVideo.load();
+        heroVideo.play().catch(() => {});
+      });
+    });
+
+    // Prompt level tabs
+    document.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-tab]').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.prompt-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    // One-tap Copy buttons
+    document.querySelectorAll('.copy-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const targetId = btn.dataset.copyTarget;
+        const pre = targetId ? document.getElementById(targetId) : btn.closest('.prompt-card').querySelector('pre');
+        if (!pre) return;
+        const text = pre.textContent.trim();
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        const orig = btn.textContent;
+        btn.textContent = 'Copied ✓';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.textContent = orig;
+          btn.classList.remove('copied');
+        }, 1600);
+      });
+    });
+
+    // Blueprint zoom lightbox
+    const dialog = document.getElementById('lightbox');
+    const lbImg = document.getElementById('lb-img');
+    const lbTitle = document.getElementById('lb-title');
+    const lbCap = document.getElementById('lb-cap');
+    const lbOpen = document.getElementById('lb-open');
+    document.querySelectorAll('[data-lb-src]').forEach(card => {
+      card.addEventListener('click', () => {
+        const src = card.dataset.lbSrc;
+        lbImg.src = src;
+        lbImg.alt = card.dataset.lbTitle || '';
+        lbTitle.textContent = card.dataset.lbTitle || '';
+        lbCap.textContent = card.dataset.lbCap || '';
+        lbOpen.href = src;
+        dialog.showModal();
+      });
+    });
+    document.getElementById('lb-close').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', e => {
+      if (e.target === dialog) dialog.close();
+    });
+  </script>
+</body>
+</html>

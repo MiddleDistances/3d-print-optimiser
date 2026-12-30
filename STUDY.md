@@ -21,4 +21,12 @@ The deck illustrations use the two matching Studio toolpaths. The layer view hig
 
 The historical project solver used linear deposition segments and binned in-plane orientations. The portable reader also handles planar I/J arcs. The generic runner requires a part-specific load map. Its outputs may differ from this study. This repository includes comparison data, not the vehicle CAD, printer files or the dedicated vehicle load model.
 
-The [material card](references/pla-basic.json) uses a dense printed coupon proxy with different conditioning and borrowed shear and Poisson data. Volume errors were −0.12% and −0.21% on the fine grids. That checks material mapping only. Layer bonding, joint slip, impact, creep, fatigue, alignment during motion and physical print quality still need checking.
+## Material data & primary sources
+
+The [material card](references/pla-basic.json) supplies nine orthotropic elastic constants for Bambu PLA Basic (`1.24 g/cm³`, ISO 527 dense printed coupon basis: `100% fill`, `220 °C` nozzle, `35 °C` bed, dried/annealed `55 °C × 8 h`):
+
+- **Primary XY and Z moduli:** `E1 = E2 = 2580 MPa`, `E3 = 2060 MPa` (sensitivity cases: `lower_moduli` `2360 / 1890 MPa`, `upper_moduli` `2800 / 2230 MPa`), sourced from the [Bambu Lab PLA Basic Technical Data Sheet (Wiki)](https://wiki.bambulab.com/en/filament-acc/filament/pla-basic-tds) (SHA-256-pinned PDF URL recorded in [`references/pla-basic.json`](references/pla-basic.json)).
+- **Shear and Poisson constants:** `ν12 = 0.32`, `ν13 = 0.31`, `ν23 = 0.255`, `G12 = G13 = 1019 MPa`, `G23 = 917 MPa`, borrowed from *Numerical and Experimental Characterisation of Polylactic Acid (PLA) Processed by Additive Manufacturing (AM): Bending and Tensile Tests*, *Journal of Composites Science* 8(2), 55 (2024), [Table 4 (`mdpi.com/2504-477X/8/2/55#tbl4`)](https://www.mdpi.com/2504-477X/8/2/55#tbl4).
+- **Reproduce or adapt:** See [`scripts/gates/beads.py`](scripts/gates/beads.py) (bundled C3D8 path solver) and [`references/print-paths.md`](references/print-paths.md) (rules for custom filament material cards), or explore the 26 screening trials live at [the interactive explorer](https://middledistances.github.io/3d-print-optimiser/media/explorer.html).
+
+Volume errors were −0.12% and −0.21% on the fine grids. That checks material mapping only. This is a comparative linear-elastic orthotropic proxy: layer bonding, weld strength, joint slip, impact, creep, fatigue, heat deflection, alignment during motion and physical print quality still need physical testing.

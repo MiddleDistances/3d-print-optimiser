@@ -2,7 +2,7 @@
 
 Give Codex a part, your printer settings and the job it has to do. Compare changes to the print recipe, the shape or an entire assembly before using a spool.
 
-[What does it do?](PRFAQ.md) · [Explore the subsystems](PRFAQ.md#what-runs-under-the-hood) · [See how nine search methods compete](PRFAQ.md#how-do-the-nine-search-methods-compete)
+**[Live Interactive Showcase & HD Videos](https://middledistances.github.io/3d-print-optimiser/)** · **[Live 26-Trial Explorer](https://middledistances.github.io/3d-print-optimiser/media/explorer.html)** · [What does it do?](PRFAQ.md) · [Explore the subsystems](PRFAQ.md#what-runs-under-the-hood) · [Nine search methods](PRFAQ.md#how-do-the-nine-search-methods-compete)
 
 **What happens if you cut the infill almost in half, put bigger holes in the floor, and spend five more minutes printing?**
 
@@ -10,7 +10,7 @@ Give Codex a part, your printer settings and the job it has to do. Compare chang
 
 On this RC car deck, simulated bending stiffness went up **44%**. Twist stiffness went up **49%**. The catch? The revised deck used **22.16 g more PLA**. Where that plastic went made all the difference.
 
-[Watch the 23-second demo](media/demo.mp4) · [Explore all 26 trials (open locally)](media/explorer.html) · [Install the skill](#try-it-in-codex)
+**[Watch the 23-second demo & HD videos](https://middledistances.github.io/3d-print-optimiser/)** · **[Explore all 26 trials live](https://middledistances.github.io/3d-print-optimiser/media/explorer.html)** *(also opens offline via `media/explorer.html` in a local clone)* · [FEA data & papers](#fea-material-data-papers--validation) · [Install the skill](#try-it-in-codex)
 
 ## Give Codex the job
 
@@ -207,11 +207,25 @@ The same idea **backfired on the bearing towers**. Their cores transfer shear be
 
 ## Pick your own winner
 
-[![Twenty-six candidates plotted by print time and deflection. Larger dots use more material.](media/race.gif)](media/explorer.html)
+[![Twenty-six candidates plotted by print time and deflection. Larger dots use more material.](media/race.gif)](https://middledistances.github.io/3d-print-optimiser/media/explorer.html)
 
-Open [the interactive explorer](media/explorer.html) locally in a browser (GitHub displays the HTML source; open it from a local clone). Move the time and filament limits to change the winner. Try **150 minutes and 120 g** first, then **158 minutes and 145 g**. The first pass uses a coarser grid than the headline comparison.
+Open [the live interactive explorer](https://middledistances.github.io/3d-print-optimiser/media/explorer.html) directly in your browser (or open `media/explorer.html` offline from a local clone). Move the time and filament limits to change the winner. Try **150 minutes and 120 g** first, then **158 minutes and 145 g**. The first pass uses a coarser grid than the headline comparison.
 
 [Trial data](media/trials.csv) · [Fine-grid results](media/finalists.json) · [Methods and limits](STUDY.md)
+
+## FEA material data, papers & validation
+
+Every orthotropic structural comparison is backed by an auditable material card and published test data so engineers can check or replace every assumption:
+
+| Property group | Values (`references/pla-basic.json`) | Primary source |
+|---|---|---|
+| Nominal elastic moduli (`E1`, `E2`, `E3`) | `2580`, `2580`, `2060 MPa` | [Bambu Lab PLA Basic Technical Data Sheet (Wiki)](https://wiki.bambulab.com/en/filament-acc/filament/pla-basic-tds) — ISO 527 XY/Z dense printed coupons (`100% fill`, `220 °C` nozzle, `35 °C` bed, dried/annealed `55 °C × 8 h`, `1.24 g/cm³`; SHA-256-pinned PDF URL recorded in [`references/pla-basic.json`](references/pla-basic.json)) |
+| Moduli sensitivity spreads | `lower_moduli`: `2360 / 1890 MPa` · `upper_moduli`: `2800 / 2230 MPa` | Reported XY/Z spread in the same Bambu PLA Basic TDS |
+| Poisson ratios (`ν12`, `ν13`, `ν23`) | `0.32`, `0.31`, `0.255` | *Numerical and Experimental Characterisation of Polylactic Acid (PLA) Processed by Additive Manufacturing (AM): Bending and Tensile Tests*, *Journal of Composites Science* 8(2), 55 (2024), [Table 4 (`mdpi.com/2504-477X/8/2/55#tbl4`)](https://www.mdpi.com/2504-477X/8/2/55#tbl4) |
+| Shear moduli (`G12`, `G13`, `G23`) | `1019`, `1019`, `917 MPa` | Same *Journal of Composites Science* 8(2), 55 (2024), [Table 4](https://www.mdpi.com/2504-477X/8/2/55#tbl4) |
+
+* **Inspect or reproduce:** [`references/pla-basic.json`](references/pla-basic.json) · [`scripts/gates/beads.py`](scripts/gates/beads.py) (bundled SciPy/CHOLMOD C3D8 path solver) · [`references/print-paths.md`](references/print-paths.md) (rules for authoring custom material cards) · [`STUDY.md`](STUDY.md) · [`media/trials.csv`](media/trials.csv) · [`media/finalists.json`](media/finalists.json).
+* **Model boundary:** This is a comparative linear-elastic orthotropic proxy built from mixed-source dense-coupon data. It does not certify interlayer weld strength, creep, fatigue, impact survival, or heat deflection without physical testing.
 
 ## Try it in Codex
 
@@ -224,7 +238,7 @@ git clone https://github.com/MiddleDistances/3d-print-optimiser.git ~/.agents/sk
 gh repo clone MiddleDistances/3d-print-optimiser ~/.agents/skills/3d-print-optimiser
 ```
 
-Start a fresh Codex session and call `$3d-print-optimiser`. For an offline preview, open `media/explorer.html` from the clone. GitHub displays the HTML source.
+Start a fresh Codex session and call `$3d-print-optimiser`. Browse the [live showcase & HD videos](https://middledistances.github.io/3d-print-optimiser/) online, or open `media/explorer.html` offline from your local clone.
 
 **Validated setup** · Bambu Lab P2S, standard 0.4 mm nozzle, Bambu PLA Basic (single-filament bare STLs; single- and multi-filament/multicolour `.3mf` projects where all slots are PLA Basic), Textured PEI and local Bambu Studio. Tested on macOS. An existing project's effective settings take priority. For a bare STL, the importer resolves your saved Studio presets. Verify the loaded spool, nozzle and bed separately.
 

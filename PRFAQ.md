@@ -1,6 +1,6 @@
 # 3D Print Optimiser | Press release and FAQ
 
-**Public release** · [Try it in Codex](README.md#try-it-in-codex) · [What runs under the hood](#what-runs-under-the-hood) · [Meet the nine search methods](#how-do-the-nine-search-methods-compete)
+**Public release** · [Live showcase & HD videos](https://middledistances.github.io/3d-print-optimiser/) · [Try it in Codex](README.md#try-it-in-codex) · [What runs under the hood](#what-runs-under-the-hood) · [Meet the nine search methods](#how-do-the-nine-search-methods-compete)
 
 ## The fastest print is easy to pick. Does the bearing still go in?
 
@@ -120,6 +120,16 @@ The tested new-model setup is a P2S with a standard 0.4 mm nozzle, Bambu PLA Bas
 
 Local slicing requires no printer login. The skill reads project settings or saved presets and works on copies. It does not sync an AMS, change your printer settings or submit a print. Keep the original CAD, machine profiles and run evidence in your project when sharing the reusable skill.
 
+## Where do the FEA material properties come from?
+
+The bundled orthotropic material card ([`references/pla-basic.json`](references/pla-basic.json)) uses published dense-printed PLA data so engineers can audit every constant independently:
+
+- **Primary XY and Z elastic moduli:** `E1 = E2 = 2580 MPa`, `E3 = 2060 MPa` (with sensitivity spreads `lower_moduli`: `2360 / 1890 MPa` and `upper_moduli`: `2800 / 2230 MPa`) from the [Bambu Lab PLA Basic Technical Data Sheet (Wiki)](https://wiki.bambulab.com/en/filament-acc/filament/pla-basic-tds) (ISO 527 XY/Z dense printed coupons: `100% fill`, `220 °C` nozzle, `35 °C` bed, dried/annealed `55 °C × 8 h`, `1.24 g/cm³`; SHA-256-pinned PDF URL recorded in `references/pla-basic.json`).
+- **Orthotropic shear and Poisson constants:** `ν12 = 0.32`, `ν13 = 0.31`, `ν23 = 0.255`, `G12 = G13 = 1019 MPa`, `G23 = 917 MPa` from *Numerical and Experimental Characterisation of Polylactic Acid (PLA) Processed by Additive Manufacturing (AM): Bending and Tensile Tests*, *Journal of Composites Science* 8(2), 55 (2024), [Table 4 (`mdpi.com/2504-477X/8/2/55#tbl4`)](https://www.mdpi.com/2504-477X/8/2/55#tbl4).
+- **Solver & custom cards:** See [`scripts/gates/beads.py`](scripts/gates/beads.py) for the bundled C3D8 path solver and [`references/print-paths.md`](references/print-paths.md) for authoring project-local material cards for other filaments.
+
+This is a comparative linear-elastic orthotropic proxy, not a weld-strength, creep, fatigue, or heat-deflection qualification.
+
 ## Can it tell me how loud a fan will be or when a part will break?
 
 It can compare noise measurements you provide. Airflow calculations alone don't predict sound levels. The skill has no bundled acoustic solver. Static knock and twist calculations can help identify weak spots. They cannot predict drop survival, fatigue life, heat distortion or an exact breaking load without further evidence.
@@ -146,4 +156,4 @@ The [26-trial deck study](STUDY.md) is a separate experiment. It uses extrusion 
 
 Ask for the original beside the fastest, lightest and preferred passing options. Expect the estimated minutes and grams, the reason each rejected finalist lost, and a list of open questions. When the inputs support it, ask for editable CAD, a candidate 3MF, a rotatable assembly or a stress map. If nothing passes, the useful result is the failure that stopped the search.
 
-[Install the skill](README.md#try-it-in-codex) · [Explore the deck trials](media/explorer.html) · [Read the operating instructions](SKILL.md)
+[Live showcase & HD videos](https://middledistances.github.io/3d-print-optimiser/) · [Explore the deck trials live](https://middledistances.github.io/3d-print-optimiser/media/explorer.html) *(or offline via `media/explorer.html`)* · [Install the skill](README.md#try-it-in-codex) · [Read the operating instructions](SKILL.md)
