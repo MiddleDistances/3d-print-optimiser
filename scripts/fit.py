@@ -228,16 +228,33 @@ def design_feature(
             "kind must be one of: bearing, fastener, insert, bore, shaft"
         )
 
+    oriented_keys = [f"{k}:{orientation}" for k in history_keys]
     hist = _history_lookup(
         history_path,
-        history_keys,
+        oriented_keys,
         printer=printer,
         nozzle_mm=nozzle_mm,
         filament=filament or mat_key,
     )
+    oriented_match = hist is not None
+    if hist is None:
+        hist = _history_lookup(
+            history_path,
+            history_keys,
+            printer=printer,
+            nozzle_mm=nozzle_mm,
+            filament=filament or mat_key,
+        )
     basis = "published_default"
     if hist is not None:
-        allowance = float(hist["offset_mm"])
+        orient_extra = (
+            float(orient["bore_extra_mm"])
+            if not oriented_match and kind_low not in ("shaft", "peg")
+            else 0.0
+        )
+        allowance = float(hist["offset_mm"]) + orient_extra
+        if orient_extra:
+            hist = dict(hist, orientation_extra_mm=orient_extra)
         basis = "observed_history"
 
     printed = round(nominal + allowance, 3)
@@ -285,26 +302,35 @@ def check_fit(
         filament=filament,
     )
     delta = round(float(cad_mm) - rec["printed_mm"], 3)
+    is_external = rec["kind"] in ("shaft", "peg")
     nominal_trap = (
-        rec["kind"] in ("bearing", "bore", "hole", "fastener", "screw")
-        and rec["allowance_mm"] > 0.05
-        and abs(float(cad_mm) - rec["nominal_mm"]) <= 0.03
+        abs(float(cad_mm) - rec["nominal_mm"]) <= 0.03
+        and (
+            (is_external and rec["allowance_mm"] < -0.05)
+            or (
+                rec["kind"] in ("bearing", "bore", "hole", "fastener", "screw")
+                and rec["allowance_mm"] > 0.05
+            )
+        )
     )
+    # Positive fit_error means looser fit; negative means tighter fit.
+    # For internal bores larger CAD is looser (+delta); for external shafts larger CAD is tighter (-delta).
+    fit_error = -delta if is_external else delta
     if nominal_trap:
         status = "fail_nominal_equals_cad"
         note = (
             f"CAD dimension {cad_mm:.3f} mm matches nominal hardware {rec['nominal_mm']:.3f} mm "
             f"with no printed allowance (recommended {rec['printed_mm']:.3f} mm)"
         )
-    elif abs(delta) <= tolerance_band_mm:
+    elif abs(fit_error) <= tolerance_band_mm:
         status = "pass"
         note = f"CAD dimension {cad_mm:.3f} mm is within ±{tolerance_band_mm:.2f} mm of recommended {rec['printed_mm']:.3f} mm"
-    elif delta < -tolerance_band_mm:
+    elif fit_error < -tolerance_band_mm:
         status = "tight_risk"
-        note = f"CAD dimension {cad_mm:.3f} mm is {abs(delta):.3f} mm tighter than recommended {rec['printed_mm']:.3f} mm"
+        note = f"CAD dimension {cad_mm:.3f} mm is {abs(fit_error):.3f} mm tighter than recommended {rec['printed_mm']:.3f} mm"
     else:
         status = "loose_risk"
-        note = f"CAD dimension {cad_mm:.3f} mm is {delta:.3f} mm looser than recommended {rec['printed_mm']:.3f} mm"
+        note = f"CAD dimension {cad_mm:.3f} mm is {abs(fit_error):.3f} mm looser than recommended {rec['printed_mm']:.3f} mm"
 
     return {
         "ok": status == "pass",
@@ -575,6 +601,7 @@ def main() -> int:
     p_des.add_argument("--nozzle", type=float, default=0.4)
     p_des.add_argument("--history", type=Path, default=None)
     p_des.add_argument("--printer", default=None)
+    p_des.add_argument("--filament", default=None)
 
     p_chk = sub.add_parser("check", help="Check whether a CAD dimension has proper print allowance")
     p_chk.add_argument("cad_mm", type=float)
@@ -587,6 +614,7 @@ def main() -> int:
     p_chk.add_argument("--band", type=float, default=0.08)
     p_chk.add_argument("--history", type=Path, default=None)
     p_chk.add_argument("--printer", default=None)
+    p_chk.add_argument("--filament", default=None)
 
     p_cpn = sub.add_parser("coupon", help="Generate a fast printable stepped calibration STL")
     p_cpn.add_argument("out_stl", type=Path)
@@ -622,6 +650,7 @@ def main() -> int:
             nozzle_mm=args.nozzle,
             history_path=args.history,
             printer=args.printer,
+            filament=args.filament,
         )
         print(json.dumps(res, indent=2))
         return 0
@@ -637,6 +666,7 @@ def main() -> int:
             tolerance_band_mm=args.band,
             history_path=args.history,
             printer=args.printer,
+            filament=args.filament,
         )
         print(json.dumps(res, indent=2))
         return 0 if res["ok"] else 1

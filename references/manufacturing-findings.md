@@ -24,7 +24,7 @@ Imported defaults may have supports disabled. Review overhangs first. A historic
 
 ## Size free walls and inspect contact
 
-Run `python3 scripts/fit.py wall-gauges plate.3mf --max-lines 6` or pass resolved process JSON. For one line use the outer width. For n ≥ 2 use 2 × outer width + (n − 2) × inner width − (n − 1) × layer height × (1 − π/4). The first layer uses initial width for both roles and initial print height. This rounded-bead estimate assumes one outer path per side. Resolve inheritance and local overrides first. Variable widths, gap fill, compensation and actual wall counts can change the result.
+Run `python3 -B "$S/fit.py" wall-gauges plate.3mf --max-lines 6` or pass resolved process JSON. For one line use the outer width. For n ≥ 2 use 2 × outer width + (n − 2) × inner width − (n − 1) × layer height × (1 − π/4). The first layer uses initial width for both roles and initial print height. This rounded-bead estimate assumes one outer path per side. Resolve inheritance and local overrides first. Variable widths, gap fill, compensation and actual wall counts can change the result.
 
 Inspect `adhesion.first_layer_islands` from the G-code screen. Each connected part footprint excludes brim and support. Area and minimum width are estimates on a quarter-line grid. The width uses the narrower bounding dimension or a sustained axis-aligned cross section spanning three bead widths. Angled, short or tapered fingers may escape detection. Check actual paths across each critical neck. A narrow contact warning indicates roughly one or two lines and carries no universal dimensional limit. Verify adhesion aids separately.
 

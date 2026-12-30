@@ -189,6 +189,42 @@ class AssemblyChecksTests(unittest.TestCase):
             },
         )
 
+    def test_single_solid_shapelist_overlap_and_unverified_gap(self):
+        class _ShapeListResult(list):
+            """Mimics a CAD backend returning a 1-solid ShapeList without .volume."""
+
+            def solids(self):
+                return list(self)
+
+        class _BoxWithShapeList(_Box):
+            def intersect(self, other):
+                hit = self & other
+                return _ShapeListResult([hit]) if hit is not None else _ShapeListResult()
+
+        a = _BoxWithShapeList(0, 0, 0, 10, 10, 10)
+        b = _BoxWithShapeList(5, 0, 0, 15, 10, 10)
+        self.assertAlmostEqual(ac.overlap_volume(a, b), 500.0)
+
+        class _NoDistanceBox:
+            def __init__(self, bb):
+                self._bb = bb
+
+            def bounding_box(self):
+                return self._bb
+
+            def solids(self):
+                return [self]
+
+            def __and__(self, other):
+                return None
+
+        p1 = _NoDistanceBox((0, 0, 0, 5, 5, 5))
+        p2 = _NoDistanceBox((10, 0, 0, 15, 5, 5))
+        rep = ac.check_clearances({"p1": p1, "p2": p2}, min_gap_mm=2.0)
+        self.assertFalse(rep["ok"])
+        self.assertEqual(len(rep["gap_unverified"]), 1)
+        self.assertEqual(rep["gap_unverified"][0]["pair"], ["p1", "p2"])
+
 
 if __name__ == "__main__":
     unittest.main()

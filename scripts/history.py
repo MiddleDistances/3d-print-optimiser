@@ -135,28 +135,32 @@ def _matches_filter(
     return True
 
 
+def _finite_float(value) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) else None
+
+
 def _extract_fit_entries(fit_field) -> list[tuple[str, float]]:
     """Extract (normalized_key, offset_mm) pairs from structured fit records."""
     found: list[tuple[str, float]] = []
     if isinstance(fit_field, dict):
         if "key" in fit_field and "offset_mm" in fit_field:
-            try:
-                val = float(fit_field["offset_mm"])
-                if math.isfinite(val):
-                    found.append((str(fit_field["key"]).strip().lower(), val))
-            except (TypeError, ValueError):
-                pass
+            val = _finite_float(fit_field["offset_mm"])
+            if val is not None:
+                found.append((str(fit_field["key"]).strip().lower(), val))
         else:
             for k, v in fit_field.items():
-                if isinstance(v, (int, float)) and math.isfinite(v):
+                if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
                     found.append((str(k).strip().lower(), float(v)))
                 elif isinstance(v, dict) and "offset_mm" in v:
-                    try:
-                        val = float(v["offset_mm"])
-                        if math.isfinite(val):
-                            found.append((str(k).strip().lower(), val))
-                    except (TypeError, ValueError):
-                        pass
+                    val = _finite_float(v["offset_mm"])
+                    if val is not None:
+                        found.append((str(k).strip().lower(), val))
     elif isinstance(fit_field, list):
         for item in fit_field:
             found.extend(_extract_fit_entries(item))

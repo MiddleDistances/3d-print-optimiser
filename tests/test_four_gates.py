@@ -226,3 +226,154 @@ class Gates(unittest.TestCase):
         self.assertAlmostEqual(
             verified["history_calibration"]["advisory_seconds"], 1320.0
         )
+
+    def test_tool_sentinels_and_export_patched_preflight(self):
+        gcode = self.root / "sentinels.gcode"
+        gcode.write_text(
+            "\n".join(
+                [
+                    "M83",
+                    "T0",
+                    "; CHANGE_LAYER",
+                    "; FEATURE: Outer wall",
+                    "G0 X0 Y0 F6000",
+                    "G1 X20 Y0 E1.0 F3000",
+                    "T255",
+                    "T1000",
+                    "T65535",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        stats = bambu.parse_gcode_stats(
+            gcode,
+            {
+                "diameter_mm": 1.75,
+                "density_g_cm3": 1.26,
+                "layer_height": 0.2,
+                "max_volumetric_speed": 21.0,
+                "line_width": 0.42,
+            },
+        )
+        self.assertEqual(stats["filament_changes"], 0)
+        self.assertEqual(list(stats["extruder_grams"].keys()), ["T0"])
+
+        existing = self.root / "already_there.3mf"
+        existing.write_bytes(b"placeholder")
+        with self.assertRaises(FileExistsError):
+            bambu.evaluate(
+                self.root / "unused.3mf",
+                self.root / "cache",
+                [],
+                [],
+                [],
+                [],
+                1,
+                False,
+                existing,
+            )
+
+    def test_pipeline_gate0_matches_stem_and_gate1_fails_unprintable(self):
+        from unittest import mock
+
+        # Minimal watertight cube 3MF with object named "part.stl"
+        proj = self.root / "cube.3mf"
+        obj_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+  <resources><object id="1" type="model"><mesh>
+    <vertices>
+      <vertex x="0" y="0" z="0"/><vertex x="10" y="0" z="0"/>
+      <vertex x="10" y="10" z="0"/><vertex x="0" y="10" z="0"/>
+      <vertex x="0" y="0" z="10"/><vertex x="10" y="0" z="10"/>
+      <vertex x="10" y="10" z="10"/><vertex x="0" y="10" z="10"/>
+    </vertices>
+    <triangles>
+      <triangle v1="0" v2="2" v3="1"/><triangle v1="0" v2="3" v3="2"/>
+      <triangle v1="4" v2="5" v3="6"/><triangle v1="4" v2="6" v3="7"/>
+      <triangle v1="0" v2="1" v3="5"/><triangle v1="0" v2="5" v3="4"/>
+      <triangle v1="3" v2="7" v3="6"/><triangle v1="3" v2="6" v3="2"/>
+      <triangle v1="0" v2="4" v3="7"/><triangle v1="0" v2="7" v3="3"/>
+      <triangle v1="1" v2="2" v3="6"/><triangle v1="1" v2="6" v3="5"/>
+    </triangles>
+  </mesh></object></resources>
+</model>"""
+        main_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
+       xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06">
+  <resources>
+    <object id="2" type="model"><components>
+      <component p:path="/3D/Objects/object_1.model" objectid="1" transform="1 0 0 0 1 0 0 0 1 0 0 0"/>
+    </components></object>
+  </resources>
+  <build><item objectid="2" transform="1 0 0 0 1 0 0 0 1 128 128 5"/></build>
+</model>"""
+        rels_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Target="/3D/Objects/object_1.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>
+</Relationships>"""
+        model_cfg = """<config>
+  <object id="2">
+    <metadata key="name" value="part.stl"/>
+    <part id="1" subtype="normal_part"/>
+  </object>
+  <plate>
+    <model_instance>
+      <metadata key="object_id" value="2"/>
+      <metadata key="identify_id" value="101"/>
+    </model_instance>
+  </plate>
+</config>"""
+        with zipfile.ZipFile(proj, "w") as z:
+            z.writestr(defaults.CFG, json.dumps(self.cfg))
+            z.writestr("Metadata/model_settings.config", model_cfg)
+            z.writestr("3D/3dmodel.model", main_xml)
+            z.writestr("3D/_rels/3dmodel.model.rels", rels_xml)
+            z.writestr("3D/Objects/object_1.model", obj_xml)
+
+        audit = pipeline.gate0(proj, "part")
+        self.assertEqual(audit["bed_origin_mm"], [128.0, 128.0, 0.0])
+
+        # Gate 1 must raise when printability fails (unintended 22 mm unsupported roof)
+        ev_dir = self.root / "ev"
+        ev_dir.mkdir()
+        bad_gcode = ev_dir / "plate_1.gcode"
+        bad_gcode.write_text(
+            "\n".join(
+                [
+                    "; HEADER_BLOCK_START",
+                    "; line_width = 0.42",
+                    "; CONFIG_BLOCK_END",
+                    "M83",
+                    "; CHANGE_LAYER",
+                    "; Z_HEIGHT:0.20",
+                    "; LAYER_HEIGHT:0.20",
+                    "; FEATURE: Outer wall",
+                    "G0 X0 Y0",
+                    "G1 X4 Y0 E1",
+                    "G1 X4 Y10 E1",
+                    "G1 X0 Y10 E1",
+                    "G1 X0 Y0 E1",
+                    "G0 X26 Y0",
+                    "G1 X30 Y0 E1",
+                    "G1 X30 Y10 E1",
+                    "G1 X26 Y10 E1",
+                    "G1 X26 Y0 E1",
+                    "; CHANGE_LAYER",
+                    "; Z_HEIGHT:0.40",
+                    "; LAYER_HEIGHT:0.20",
+                    "; FEATURE: Internal solid infill",
+                    "G0 X2 Y5",
+                    "G1 X28 Y5 E2",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        fake_row = {
+            "evidence": str(ev_dir),
+            "gcode_sha256": bambu.digest(bad_gcode),
+        }
+        with mock.patch.object(pipeline, "slice_plate", return_value=fake_row):
+            with self.assertRaisesRegex(ValueError, "Gate 1 printability failed"):
+                pipeline.gate1(proj, "part", {}, self.root / "cache", 2.5)

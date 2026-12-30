@@ -195,7 +195,7 @@ def _parse_layers(gcode_path: Path) -> tuple[list[dict], dict]:
                 and code[1:].split()[0].isdigit()
             ):
                 tok = code.split()[0]
-                if tok != "T65535":
+                if int(tok[1:]) < 64:
                     if active_tool is not None and tok != active_tool:
                         filament_changes += 1
                     active_tool = tok
@@ -283,11 +283,14 @@ def _parse_layers(gcode_path: Path) -> tuple[list[dict], dict]:
 def _parse_float(value: str | None, default: float) -> float:
     if not value:
         return default
-    token = value.split(",")[0].split(";")[0].strip().rstrip("%")
+    token = value.split(",")[0].split(";")[0].strip()
+    if not token or "%" in token:
+        return default
     try:
-        return float(token)
+        val = float(token)
     except ValueError:
         return default
+    return val if math.isfinite(val) else default
 
 
 def _open_support_direction(layer, cell, pitch):

@@ -10,5 +10,10 @@ __pycache__/
 *.stl
 *.step
 *.dylib
+*.so
+*.pyo
 *.npz
+.coverage
+htmlcov/
+*.zip
 .env*

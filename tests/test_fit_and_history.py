@@ -139,6 +139,132 @@ class FitAndHistoryTests(unittest.TestCase):
             self.assertEqual(nonmanifold, 0)
             self.assertEqual(bad_winding, 0)
 
+    def test_shaft_fit_direction_and_nominal_trap(self):
+        # 8.0 mm shaft snug in PLA recommends 7.85 mm (-0.15 mm allowance)
+        nom = fit.check_fit(8.0, "shaft", 8.0, fit="snug")
+        self.assertFalse(nom["ok"])
+        self.assertEqual(nom["status"], "fail_nominal_equals_cad")
+
+        oversized = fit.check_fit(7.96, "shaft", 8.0, fit="snug")
+        self.assertFalse(oversized["ok"])
+        self.assertEqual(oversized["status"], "tight_risk")
+        self.assertIn("tighter", oversized["note"])
+
+        good = fit.check_fit(7.85, "shaft", 8.0, fit="snug")
+        self.assertTrue(good["ok"])
+        self.assertEqual(good["status"], "pass")
+
+        undersized = fit.check_fit(7.50, "shaft", 8.0, fit="snug")
+        self.assertFalse(undersized["ok"])
+        self.assertEqual(undersized["status"], "loose_risk")
+        self.assertIn("looser", undersized["note"])
+
+    def test_history_ignores_boolean_fit_values(self):
+        hpath = self.root / "bool-history.jsonl"
+        history.append_record(
+            hpath,
+            {
+                "printer": "Bambu Lab P2S 0.4 nozzle",
+                "nozzle_mm": 0.4,
+                "filament": "Bambu PLA Basic @BBL P2S",
+                "fit": {
+                    "bearing:608:snug": True,
+                    "m3_clearance": False,
+                    "bore:8.0:snug": {"offset_mm": True},
+                },
+            },
+        )
+        history.append_record(
+            hpath,
+            {
+                "printer": "Bambu Lab P2S 0.4 nozzle",
+                "nozzle_mm": 0.4,
+                "filament": "Bambu PLA Basic @BBL P2S",
+                "fit": [{"key": "bearing:608:slip", "offset_mm": False}],
+            },
+        )
+        summary = history.summarize_history(hpath)
+        self.assertEqual(summary["fit_offsets_mm"], {})
+
+    def test_horizontal_sag_preserved_over_vertical_history_and_cli_filament(self):
+        import json
+        import subprocess
+
+        hpath = self.root / "orient-history.jsonl"
+        history.append_record(
+            hpath,
+            {
+                "printer": "Bambu Lab P2S 0.4 nozzle",
+                "nozzle_mm": 0.4,
+                "filament": "Bambu PLA Basic @BBL P2S",
+                "fit": {"bearing:608:snug": 0.16},
+            },
+        )
+        history.append_record(
+            hpath,
+            {
+                "printer": "Bambu Lab P2S 0.4 nozzle",
+                "nozzle_mm": 0.4,
+                "filament": "Bambu PLA-CF @BBL P2S",
+                "fit": {"bearing:608:snug": 0.24},
+            },
+        )
+        horiz = fit.design_feature(
+            "bearing",
+            "608",
+            fit="snug",
+            orientation="horizontal",
+            history_path=hpath,
+            filament="Bambu PLA Basic @BBL P2S",
+        )
+        self.assertEqual(horiz["basis"], "observed_history")
+        self.assertAlmostEqual(horiz["printed_mm"], 22.28, places=3)
+        self.assertAlmostEqual(horiz["history_override"]["orientation_extra_mm"], 0.12, places=3)
+
+        # Explicit horizontal key takes precedence without double-adding sag
+        history.append_record(
+            hpath,
+            {
+                "printer": "Bambu Lab P2S 0.4 nozzle",
+                "nozzle_mm": 0.4,
+                "filament": "Bambu PLA Basic @BBL P2S",
+                "fit": {"bearing:608:snug:horizontal": 0.30},
+            },
+        )
+        horiz_explicit = fit.design_feature(
+            "bearing",
+            "608",
+            fit="snug",
+            orientation="horizontal",
+            history_path=hpath,
+            filament="Bambu PLA Basic @BBL P2S",
+        )
+        self.assertAlmostEqual(horiz_explicit["printed_mm"], 22.30, places=3)
+
+        # CLI --filament selects PLA-CF record cleanly
+        fit_script = Path(__file__).resolve().parents[1] / "scripts/fit.py"
+        proc = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(fit_script),
+                "design",
+                "bearing",
+                "608",
+                "--fit",
+                "snug",
+                "--history",
+                str(hpath),
+                "--filament",
+                "Bambu PLA-CF @BBL P2S",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        payload = json.loads(proc.stdout)
+        self.assertAlmostEqual(payload["printed_mm"], 22.24, places=3)
+
 
 if __name__ == "__main__":
     unittest.main()

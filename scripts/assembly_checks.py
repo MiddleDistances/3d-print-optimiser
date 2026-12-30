@@ -97,10 +97,7 @@ def overlap_volume(shape_a: Any, shape_b: Any, tol_mm: float = 1e-6) -> float:
             if inter is None:
                 continue
             inter_solids = _solids(inter)
-            if len(inter_solids) > 1:
-                total += sum(_shape_volume(s) for s in inter_solids)
-            else:
-                total += _shape_volume(inter)
+            total += sum(_shape_volume(s) for s in inter_solids)
     return total
 
 
@@ -201,6 +198,7 @@ def check_clearances(
     )
     clashes: list[dict] = []
     tight_gaps: list[dict] = []
+    gap_unverified: list[dict] = []
 
     for a_name, b_name in pair_list:
         sa, sb = parts[a_name], parts[b_name]
@@ -215,7 +213,15 @@ def check_clearances(
             continue
         if min_gap_mm > 0.0:
             dist = _min_distance(sa, sb)
-            if dist is not None and dist < min_gap_mm:
+            if dist is None:
+                gap_unverified.append(
+                    {
+                        "pair": [a_name, b_name],
+                        "required_mm": min_gap_mm,
+                        "reason": "Shape backend does not expose distance_to/distToShape",
+                    }
+                )
+            elif dist < min_gap_mm:
                 tight_gaps.append(
                     {
                         "pair": [a_name, b_name],
@@ -225,10 +231,11 @@ def check_clearances(
                 )
 
     return {
-        "ok": not clashes and not tight_gaps,
+        "ok": not clashes and not tight_gaps and not gap_unverified,
         "checked_pairs": len(pair_list),
         "clashes": clashes,
         "tight_gaps": tight_gaps,
+        "gap_unverified": gap_unverified,
     }
 
 

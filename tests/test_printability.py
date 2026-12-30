@@ -211,6 +211,40 @@ class PrintabilityTests(unittest.TestCase):
         self.assertIn("missing_cad_feature_or_size_loss", flag_codes)
         self.assertIn("aligned_vertical_seam", flag_codes)
 
+    def test_percentage_line_widths_and_ams_tool_sentinels(self):
+        path = self.root / "pct_and_sentinels.gcode"
+        path.write_text(
+            "\n".join(
+                [
+                    "; HEADER_BLOCK_START",
+                    "; BambuStudio test",
+                    "; line_width = 105%",
+                    "; initial_layer_line_width = 120%",
+                    "; initial_layer_print_height = 0.2",
+                    "; CONFIG_BLOCK_END",
+                    "M83",
+                    "T0",
+                    "; CHANGE_LAYER",
+                    "; Z_HEIGHT:0.20",
+                    "; LAYER_HEIGHT:0.20",
+                    "; FEATURE: Outer wall",
+                    *_rect_loop(10, 10, 30, 30),
+                    "; FEATURE: Inner wall",
+                    *_rect_loop(10.5, 10.5, 29.5, 29.5),
+                    "T255",
+                    "T1000",
+                    "T65535",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        rep = printability.analyze_gcode(path)
+        self.assertTrue(rep["ok"])
+        self.assertAlmostEqual(rep["line_width_mm"], 0.42, places=3)
+        self.assertAlmostEqual(rep["adhesion"]["nominal_first_line_mm"], 0.42, places=3)
+        self.assertEqual(rep["filament_changes"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

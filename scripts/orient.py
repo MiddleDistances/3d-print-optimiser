@@ -175,10 +175,11 @@ def _evaluate_orientation(
     height_mm = max_z - min_z
     bbox_xy_mm2 = max((max_x - min_x) * (max_y - min_y), 1e-9)
     z_bed_tol = 0.15
-    # Downward normal nz < -sin(overhang_deg) => steeper overhang than overhang_deg from vertical
-    # (nz = -1 is flat horizontal roof overhang = 90 deg from vertical;
-    #  nz = -cos(45°) = -0.7071 is 45° overhang.)
-    nz_threshold = -math.cos(math.radians(overhang_deg))
+    # A face tilted `overhang_deg` from vertical has downward normal nz = -sin(overhang_deg)
+    # (nz = 0 is vertical wall = 0 deg; nz = -1 is flat horizontal roof = 90 deg;
+    #  nz = -sin(45°) = -0.7071 is a 45° overhang from vertical).
+    nz_threshold = -math.sin(math.radians(overhang_deg))
+    steep_threshold = -math.sin(math.radians(60.0))
 
     bed_contact_mm2 = 0.0
     overhang_mm2 = 0.0
@@ -204,7 +205,7 @@ def _evaluate_orientation(
             bed_contact_mm2 += area
         elif nz < nz_threshold:
             overhang_mm2 += area
-            if nz < -math.cos(math.radians(30.0)):
+            if nz < steep_threshold:
                 steep_overhang_mm2 += area
 
     contact_ratio = min(bed_contact_mm2 / bbox_xy_mm2, 1.0)

@@ -7,9 +7,9 @@ First read four-gates.md. Run `python3 -B scripts/gates/defaults.py --doctor` to
 Start with a copy of an editable design and the printer owner’s native slicer project. Supply the printer and nozzle, filament, mating surfaces, installed orientation, loads and clearances when known. Keep other users’ project data outside the skill. If no machine is identified, show geometric alternatives only. Never infer a machine or material from this package.
 
 - Python 3.11 or newer is recommended. Cost ranking from normalised CSV uses the standard library.
-- For mesh and FEA helpers install numpy, scipy and trimesh in a project virtual environment. CadQuery is optional for CAD. For solid meshing use gmsh. Structural solving uses an external CalculiX ccx executable. Additional native libraries may be needed by the operating system. No external solver executable or slicer is bundled.
+- For the default four-gate orthotropic FEA and mesh helpers, install numpy, scipy and trimesh in a project virtual environment (optional SuiteSparse accelerates large grids via `fast.c`; no CalculiX or Gmsh required). CadQuery or build123d is optional for editable CAD and assembly checks. External `gmsh` and CalculiX `ccx` are optional and needed only for the legacy solid/twist/stress-view/riser workflow (`simulate.py`, `static_twist.py`, `stress_view.py`, `relieve.py`). Additional native libraries may be needed by the operating system. No external solver executable or slicer is bundled.
 - The Bambu helper accepts a verified P2S 0.4 mm PLA Basic template. Set BAMBU_STUDIO to the absolute executable if discovery fails. Use other native slicers through the portable interface in lightweight.md. Only the documented print-path dialect and material profile are built in. A different manufacturer or polymer needs applicable data and a compatible parser.
-- From the extracted skill folder run python -m unittest discover -s tests with the analysis dependencies installed. Run python scripts/lightweight.py --help for the vendor-independent results interface.
+- From the extracted skill folder run `python3 -B -m unittest discover -s tests` with the analysis dependencies installed. Run `python3 -B scripts/lightweight.py --help` for the vendor-independent results interface.
 
 Example request for a new project
 

@@ -133,6 +133,55 @@ class OrientTests(unittest.TestCase):
         self.assertTrue(rep["mesh"]["manifold"])
         self.assertEqual(rep["mesh"]["size_mm"], [50.0, 20.0, 10.0])
 
+    def test_overhang_threshold_uses_sin_from_vertical(self):
+        import math
+
+        def write_single_face(path: Path, alpha_deg: float) -> Path:
+            dz = 10.0
+            dx = dz * math.tan(math.radians(alpha_deg))
+            # Outward normal has nz = -sin(alpha_deg) (alpha_deg from vertical)
+            verts = [
+                (0.0, 0.0, 20.0),
+                (0.0, 10.0, 20.0),
+                (dx, 0.0, 20.0 - dz),
+                (0.0, 0.0, 0.0),
+            ]
+            buf = bytearray(b"sloped face".ljust(80, b" "))
+            buf.extend(struct.pack("<I", 1))
+            buf.extend(
+                struct.pack("<12fH", 0, 0, 0, *verts[0], *verts[1], *verts[2], 0)
+            )
+            path.write_bytes(bytes(buf))
+            return path
+
+        gentle = write_single_face(self.root / "slope35.stl", 35.0)
+        by30 = {
+            o["orientation"]: o
+            for o in orient.analyze_stl(gentle, overhang_deg=30.0)["orientations"]
+        }
+        by45 = {
+            o["orientation"]: o
+            for o in orient.analyze_stl(gentle, overhang_deg=45.0)["orientations"]
+        }
+        by60 = {
+            o["orientation"]: o
+            for o in orient.analyze_stl(gentle, overhang_deg=60.0)["orientations"]
+        }
+        self.assertGreater(by30["+Z"]["overhang_area_mm2"], 50.0)
+        self.assertEqual(by30["+Z"]["steep_overhang_mm2"], 0.0)
+        self.assertEqual(by45["+Z"]["overhang_area_mm2"], 0.0)
+        self.assertEqual(by60["+Z"]["overhang_area_mm2"], 0.0)
+
+        steep = write_single_face(self.root / "slope65.stl", 65.0)
+        steep60 = {
+            o["orientation"]: o
+            for o in orient.analyze_stl(steep, overhang_deg=60.0)["orientations"]
+        }
+        self.assertGreater(steep60["+Z"]["overhang_area_mm2"], 50.0)
+        self.assertEqual(
+            steep60["+Z"]["steep_overhang_mm2"], steep60["+Z"]["overhang_area_mm2"]
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

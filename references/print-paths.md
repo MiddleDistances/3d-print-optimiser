@@ -1,4 +1,6 @@
-# Default structural workflow for printed parts
+# Extrusion-path material cards and legacy CalculiX path FEA
+
+For supported Bambu P2S PLA Basic structural comparisons, the **primary default** is the bundled SciPy/CHOLMOD four-gate orthotropic C3D8 solver (`scripts/gates/pipeline.py` + `scripts/gates/beads.py`, which supports linear moves and planar I/J arcs via `scripts/gates/arcs.py` and needs no CalculiX or Gmsh — see [four-gates.md](four-gates.md)). Use the material-card rules below for both solvers; use the `Run and inspect` section below only for the optional legacy CalculiX `ccx` path-FEA workflow (`scripts/print_paths.py`, `scripts/path_fea.py`, `scripts/simulate.py`).
 
 Start from the matching final single-part slice for every baseline and candidate. Re-slice a copy if needed, preserving the job's recipe, modifiers, seam, orientation and placement. Record any difference from the print job. Never edit the source job or contact the printer for a simulation. A print-only time or cost comparison needs no solver.
 
@@ -9,9 +11,9 @@ Start from the matching final single-part slice for every baseline and candidate
 3. Use pla-basic.json only for Bambu PLA Basic. Its primary XY and Z elastic moduli come from the linked Bambu TDS. The sensitivity runs shift these moduli by the reported spreads. Both in-plane axes use XY. The Poisson and shear estimates come from a separate PLA study, Table 4. These runs do not bound all uncertainty. Check process_differences plus unrecorded conditions, especially annealing and service temperature. This is a mixed-source proxy even if the grade matches.
 4. For other grades build a project-local card following that file, citing the source for each group of constants. Match grade to the filament preset before the printer suffix and polymer exactly. Include coupon_conditions keyed to G-code metadata and two or more distinct cases including nominal. In order, supply E1 E2 E3 nu12 nu13 nu23 G12 G13 G23, MPa and dimensionless ratios, along the bead, across it and through layers. Use dense printed properties with this fill model. Applying sparse coupon stiffness again would double count voids. Check credible ranges for borrowed inputs. Missing defensible data means stop that structural claim and continue independent fit, slice and geometry work. Never rename another grade to pass the check.
 
-## Run and inspect
+## Run and inspect (optional legacy CalculiX path)
 
-Use Python with NumPy and SciPy plus CalculiX ccx. S points to scripts. Work in a fresh output directory.
+This legacy path uses Python with NumPy and SciPy plus CalculiX `ccx` (for the default four-gate path without `ccx`, run `scripts/gates/pipeline.py` per [four-gates.md](four-gates.md)). S points to scripts. Work in a fresh output directory.
 
     "$PY" "$S/print_paths.py" plate_1.gcode audit
     "$PY" "$S/simulate.py" part.step loads.json run01 --gcode plate_1.gcode --ccx /path/to/ccx
@@ -27,7 +29,7 @@ The first command is optional. The second includes extraction. The default slice
 
 Installed point = rotation times (build point minus origin), in mm. Verify the transformed build normal, lever arms, reaction locations and pad centres on every grid. Set fixed and pads within print_model if voxel nodes need wider selection boxes than CAD faces. Inspect grid.npz for unintended interior clamps. For unequal pad forces the standalone print solver also accepts pad_cases mapping each case to one XYZ force per pad and an empty loads_N. Verify the resulting moment at each refinement.
 
-Only tagged planar, single-material, unsupported Bambu Studio G90/M83 paths with linear extrusion are supported. Exclude skirt and brim. Check the filament reconciliation including any 30 mm startup allowance. Reject multi-object plates, unsupported features and unresolved contacts. paths.npz stores segment endpoints, top Z, thickness, filament length, layer and feature. Check thin walls, seams and bridges at the critical location.
+In this legacy `print_paths.py` reader, only tagged planar, single-material, unsupported Bambu Studio G90/M83 paths with linear extrusion are supported (the default four-gate reader in `scripts/gates/beads.py` also handles planar I/J arcs via `scripts/gates/arcs.py`). Exclude skirt and brim. Check the filament reconciliation including any 30 mm startup allowance. Reject multi-object plates, unsupported features and unresolved contacts. paths.npz stores segment endpoints, top Z, thickness, filament length, layer and feature. Check thin walls, seams and bridges at the critical location.
 
 ## Interpret the outputs
 

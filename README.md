@@ -10,7 +10,7 @@ Give Codex a part, your printer settings and the job it has to do. Compare chang
 
 On this RC car deck, simulated bending stiffness went up **44%**. Twist stiffness went up **49%**. The catch? The revised deck used **22.16 g more PLA**. Where that plastic went made all the difference.
 
-[Watch the 23-second demo](media/demo.mp4) · [Explore all 26 trials](media/explorer.html) · [Install the skill](#try-it-in-codex)
+[Watch the 23-second demo](media/demo.mp4) · [Explore all 26 trials (open locally)](media/explorer.html) · [Install the skill](#try-it-in-codex)
 
 ## Give Codex the job
 
@@ -24,7 +24,7 @@ Use my printer settings. I can afford six extra minutes and 25 g of PLA.
 Show me what wins, where it might crack, and what you couldn't verify.
 ```
 
-The skill checks your local environment (`defaults.py --doctor`), reads your saved Bambu Studio settings (single- and multi-filament P2S PLA Basic plates), slices with the installed Studio executable, audits the sliced G-code for printability hazards, and models how the deposited extrusion paths carry load. You can inspect the candidate 3MF before anything reaches a printer. The skill never sends a print.
+The skill checks your local environment (`defaults.py --doctor`), reads your saved Bambu Studio settings (single-filament bare STLs, or single- and multi-filament P2S PLA Basic `.3mf` plates), slices with the installed Studio executable, audits the sliced G-code for printability hazards, and models how the deposited extrusion paths carry load. You can inspect the candidate 3MF before anything reaches a printer. The skill never sends a print.
 
 ## Prompts by task (simple → advanced)
 
@@ -43,12 +43,12 @@ Start wherever your job sits—from a 30-second pre-print sanity check to a mult
   $3d-print-optimiser
   Inspect bracket.stl for mesh issues and rank the best print orientations to minimize overhangs and avoid layer-line tension along the Z axis. Export the winning oriented STL seated at Z=0.
   ```
-* **Pre-print G-code safety audit** (`scripts/gates/bambu.py --gcode-stats --printability`)
+* **Pre-print G-code safety audit** (`scripts/gates/bambu.py --cache .slice-cache --gcode-stats --printability`)
   ```text
   $3d-print-optimiser
   Slice my plate.3mf as-is with my saved Bambu settings and audit the G-code for unsupported roofs, unanchored bridges, single-perimeter walls, trapped supports, aligned seams, or narrow bed contact.
   ```
-* **Make a locked STL print faster or cheaper** (`scripts/gates/bambu.py`, `scripts/recipe.py`)
+* **Make a locked shape print faster or cheaper** (`scripts/gates/bambu.py --set/--object`; run `defaults.py --stl` first for a bare STL; `scripts/recipe.py` is limited to legacy layer/loops/infill sweeps)
   ```text
   $3d-print-optimiser
   Keep this shape fixed. Compare wall loops, infill density, and bridge speed on my Bambu P2S to finish faster without losing wall continuity or adding trapped supports. Show total minutes, grams, and support time.
@@ -64,17 +64,17 @@ Start wherever your job sits—from a 30-second pre-print sanity check to a mult
 <details>
 <summary><strong>Level 2 · Stronger, lighter & cleaner functional parts</strong></summary>
 
-* **Fix a part that snaps or cracks** (`scripts/relieve.py`, `references/risers.md`)
+* **Fix a part that snaps or cracks** (`scripts/relieve.py`, `references/risers.md` — requires editable CAD and optional legacy CalculiX `ccx` + Gmsh)
   ```text
   $3d-print-optimiser
   This mount cracks beside the lower M3 boss under a 15 N pull. Keep the bolt pattern and screwdriver clearance. Compare a fillet, a gusset, and an extra wall, and show where stress moves next.
   ```
-* **Stiffen or lightweight a loaded part** (`scripts/lightweight.py`, `scripts/gates/pipeline.py`)
+* **Stiffen or lightweight a loaded part** (`scripts/lightweight.py`, `scripts/gates/pipeline.py` — requires editable CAD + a project adapter to rebuild geometry variants)
   ```text
   $3d-print-optimiser
   Cut weight on this deck without losing bending or twist stiffness. Compare windows, thinner skins, and rib heights across all four gates, including dual-grid orthotropic FEA and reduced-moduli sensitivity.
   ```
-* **Check knocks, transit shock & pure twist** (`scripts/knock.py`, `scripts/static_twist.py`, `scripts/stress_view.py`)
+* **Check knocks, transit shock & pure twist** (`scripts/knock.py`; `scripts/static_twist.py` & `scripts/stress_view.py` use optional legacy CalculiX `ccx` + Gmsh C3D10 runs)
   ```text
   $3d-print-optimiser
   Compare how this exposed bracket handles a 10 N side knock at the tip and 0.5 N·m pure torque across the mounting pads, and render an interactive 3D stress map.
@@ -105,12 +105,12 @@ Start wherever your job sits—from a 30-second pre-print sanity check to a mult
   $3d-print-optimiser
   Hold only these eight bearing centres fixed within 0.05 mm. Free the frame, cradles, and coupled joint fasteners, verify insertion and seating on every variant, and show the passing assemblies in 3D.
   ```
-* **Benchmark all nine optimisation solvers head-to-head** (`scripts/compete.py`, `references/contest.md`)
+* **Benchmark all nine optimisation solvers head-to-head** (`scripts/compete.py --replay`, `references/contest.md`)
   ```text
   $3d-print-optimiser
-  Run greedy, beam search, NSGA-II, CMA-ES, CPPN-NEAT, reduced SIMP, MAP-Elites, Bayesian optimisation, and seeded random search on this design space with a 12-evaluation budget and 30 seeds.
+  Replay greedy, beam search, NSGA-II, CMA-ES, CPPN-NEAT, reduced SIMP, MAP-Elites, Bayesian optimisation, and seeded random search on this frozen design-space grid with a 12-evaluation budget and 30 seeds (or run a live adapter with --seed).
   ```
-* **Compare fan ducts or audit a folder of old 3MFs** (`scripts/airflow.py`, `scripts/inventory.py`)
+* **Compare fan ducts or audit a folder of old 3MFs** (`scripts/simulate.py --airflow` via `scripts/airflow.py`, `scripts/inventory.py`)
   ```text
   $3d-print-optimiser
   Inventory all .3mf projects in ./prints without slicing them, list the printer/filament settings used, and compare our completed OpenFOAM duct cases for pressure drop and outlet flow balance.
@@ -132,6 +132,12 @@ Start wherever your job sits—from a 30-second pre-print sanity check to a mult
 A missing override once made Studio drop **18.18 g of supports** on reopening a project. The automated Gate 3 check catches that metadata failure. Confirm the final GUI preview before printing.
 
 [Four-gate commands](references/four-gates.md) · [Tolerance & fit guide](references/fit.md) · [What we learned](references/manufacturing-findings.md) · [Setup](references/portable.md) · [Skill instructions](SKILL.md)
+
+## Rank build-plate orientations before slicing
+
+![Animated 3D scan of an M3 suspension wishbone STL rotating through all six canonical orientations with live overhang, bed-contact, height, and Z-tension telemetry from scripts/orient.py](media/orient-scan.gif)
+
+Before creating a control 3MF from a bare STL, `scripts/orient.py` checks mesh manifoldness, volume, and solid PLA mass, then ranks all six build-plate orientations (`+Z`, `-Z`, `+X`, `-X`, `+Y`, `-Y`) by bed contact area, >45° overhang area, Z height, and layer-line tension against an optional `--load-axis`. Pass `--export-stl` to save the winning orientation seated cleanly at `Z = 0`.
 
 ## Catch print failures before wasting a spool
 
@@ -167,7 +173,17 @@ In the Mako 611 assembly study, two bearing cradles passed static overlap checks
 * `check_seating_contacts` — confirms bearing shoulders, screw bosses, and mating lands still carry real material.
 * `pack_interface_tests` — emits the exact `{clearance, seating, insertion, tool_access}` dictionary required by `assembly_search.compile_study`.
 
+### Real multi-part builds · cutaways, fit tests & four-gate plates
+
+> Separate multi-part vehicle builds from the 26-trial isolated deck study above and below (and the 48-assembly Mako 611 solver study in [PRFAQ.md](PRFAQ.md#what-happened-in-the-mako-study)).
+
+![Animated blueprint scan cutaway of real multi-part builds: Claude Flywheel Racer bevel-gear and flywheel drivetrain, Tactile Brutalist tool-less split-barb snap-fit kit, and 35-solid Mako GT-RS STEP assembly](media/component-cutaway.gif)
+
+![Four-build technical showcase featuring Claude Flywheel Racer, Claude Ricochet Mini, Cassette-Punk 6x6 Utility Pod four-gate Bambu P2S plates, and Tactile Brutalist tool-less PLA kit](media/component-showcase.png)
+
 ## Case study · Look inside layer 10
+
+> Returning to the 26-trial isolated deck study from the opening comparison (single deck, +44% simulated bending stiffness, +22.16 g PLA).
 
 ![The same region at Z 2.72 mm. Stock diagonal grid on the left and revised 8 percent grid with more perimeter paths on the right](media/extrusion.gif)
 
@@ -193,7 +209,7 @@ The same idea **backfired on the bearing towers**. Their cores transfer shear be
 
 [![Twenty-six candidates plotted by print time and deflection. Larger dots use more material.](media/race.gif)](media/explorer.html)
 
-Open [the interactive explorer](media/explorer.html) locally in a browser. Move the time and filament limits to change the winner. Try **150 minutes and 120 g** first, then **158 minutes and 145 g**. The first pass uses a coarser grid than the headline comparison.
+Open [the interactive explorer](media/explorer.html) locally in a browser (GitHub displays the HTML source; open it from a local clone). Move the time and filament limits to change the winner. Try **150 minutes and 120 g** first, then **158 minutes and 145 g**. The first pass uses a coarser grid than the headline comparison.
 
 [Trial data](media/trials.csv) · [Fine-grid results](media/finalists.json) · [Methods and limits](STUDY.md)
 
@@ -208,7 +224,7 @@ gh repo clone MiddleDistances/3d-print-optimiser ~/.agents/skills/3d-print-optim
 
 Start a fresh Codex session and call `$3d-print-optimiser`. For an offline preview, open `media/explorer.html` from the clone. GitHub displays the HTML source.
 
-**Validated setup** · Bambu Lab P2S, standard 0.4 mm nozzle, Bambu PLA Basic (single- and multi-filament/multicolour projects), Textured PEI and local Bambu Studio. Tested on macOS. An existing project's effective settings take priority. For a bare STL, the importer resolves your saved Studio presets. Verify the loaded spool, nozzle and bed separately.
+**Validated setup** · Bambu Lab P2S, standard 0.4 mm nozzle, Bambu PLA Basic (single-filament bare STLs; single- and multi-filament/multicolour `.3mf` projects where all slots are PLA Basic), Textured PEI and local Bambu Studio. Tested on macOS. An existing project's effective settings take priority. For a bare STL, the importer resolves your saved Studio presets. Verify the loaded spool, nozzle and bed separately.
 
 ```sh
 S="$HOME/.agents/skills/3d-print-optimiser/scripts"
@@ -226,7 +242,11 @@ python3 -B "$G/defaults.py" --stl bracket.stl --out control.3mf
 python3 -B "$G/bambu.py" control.3mf --cache .slice-cache --gcode-stats --printability
 ```
 
-Use Python 3.11+ with NumPy and SciPy for structural comparisons. The CAD and assembly helpers use CadQuery, trimesh or build123d as applicable. Supply realistic loads and restraints before drawing a stiffness conclusion. No printer login is needed for local slicing.
+**What you need per level** (no printer login is needed for local slicing):
+
+* **Level 1 (orientation, fit & coupons, G-code printability, slicing):** Python 3.11+ standard library and local Bambu Studio.
+* **Level 2–3 (four-gate FEA, CAD redesign & assembly search):** NumPy and SciPy for the bundled orthotropic C3D8 solver (optional SuiteSparse `fast.c` for large grids), plus CadQuery, build123d, or trimesh and a project-specific adapter for editable CAD/assembly variants. Supply realistic loads and restraints before drawing a stiffness conclusion.
+* **Optional legacy solid FEA & CFD:** External CalculiX `ccx` + Gmsh for `static_twist.py`, `stress_view.py`, `relieve.py`, and `simulate.py`; OpenFOAM for `simulate.py --airflow` (`airflow.py`).
 
 <details>
 <summary>See a real run on a smaller part</summary>
@@ -238,6 +258,8 @@ This is a condensed replay of recorded CLI results, separate from the car study.
 </details>
 
 ## Let the search methods compete
+
+![Animated bar race of nine optimisation solvers competing on the 48-assembly Mako 611 study under an identical 12-call and 491 CPU-s budget across 30 seeds](media/solver-compete.gif)
 
 Give a set of legal window, pocket or infill edits to [the solver comparison CLI](references/contest.md). Try a greedy walk, beam search, NSGA-II, CMA-ES, CPPN-NEAT, a reduced SIMP model, MAP-Elites and Bayesian optimisation against seeded random search. Each sees the same control and pays for every design it queries. Compare how often each finds the best screened design within a fixed number of calls and a common CPU allowance. The live adapter runs your project checks. A replay uses previously collected evidence.
 

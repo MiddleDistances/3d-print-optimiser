@@ -675,11 +675,12 @@ def parse_gcode_stats(gcode_path: Path, filament_meta: dict) -> dict:
                 continue
             if line.startswith("T") and len(line) > 1:
                 tok = line.split(";", 1)[0].strip().split()[0]
-                if tok != "T65535" and tok[1:].isdigit():
+                if tok[1:].isdigit():
                     idx = int(tok[1:])
-                    if active_tool is not None and idx != active_tool:
-                        filament_changes += 1
-                    active_tool = idx
+                    if idx < 64:
+                        if active_tool is not None and idx != active_tool:
+                            filament_changes += 1
+                        active_tool = idx
                 continue
             if not line.startswith(("G0 ", "G1 ", "G2 ", "G3 ")):
                 continue
@@ -986,6 +987,10 @@ def evaluate(
     include_printability: bool = False,
     history_path: Path | None = None,
 ) -> dict:
+    if export_patched is not None and export_patched.exists():
+        raise FileExistsError(
+            f"Refusing to overwrite existing --export-patched target: {export_patched}"
+        )
     _, expected, _, _ = inspect_project(path)
     history_summary = None
     if history_path is not None:
@@ -1138,6 +1143,10 @@ def main() -> int:
 
     if args.export_patched is not None and len(args.projects) != 1:
         raise SystemExit("--export-patched requires a single input project")
+    if args.export_patched is not None and args.export_patched.exists():
+        raise SystemExit(
+            f"--export-patched destination already exists: {args.export_patched}"
+        )
     if args.jobs < 1:
         raise SystemExit("--jobs must be >= 1")
     if args.repeats < 1:

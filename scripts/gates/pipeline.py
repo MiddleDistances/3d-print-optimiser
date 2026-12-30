@@ -140,7 +140,12 @@ def gate0_assembly_clearance(
 def gate0(project, target):
     audit = archive.audit_archive(project)
     _, _, objects, _ = bambu.inspect_project(project)
-    matches = [oid for oid, obj in objects.items() if target in (oid, obj.get("name"))]
+    matches = [
+        oid
+        for oid, obj in objects.items()
+        if target in (oid, obj.get("name"))
+        or (obj.get("name") and target == Path(obj["name"]).stem)
+    ]
     ids = [obj.get("_identify_ids", []) for obj in objects.values()]
     if (
         len(matches) != 1
@@ -192,6 +197,13 @@ def gate1(project, target, loads, cache, pitch, cad_size_mm=None):
     if archive.sha256(path) != row["gcode_sha256"]:
         raise ValueError("G-code changed")
     diag = printability.analyze_gcode(path, cad_size_mm=cad_size_mm)
+    if not diag["ok"]:
+        fails = "; ".join(
+            f"{f['code']}: {f['detail']}"
+            for f in diag["flags"]
+            if f["severity"] == "fail"
+        )
+        raise ValueError(f"Gate 1 printability failed: {fails or 'unresolved failure'}")
     result = beads.solve_loads_config(path, loads, (pitch,))
     if not result["grids"][0]["vol_ok"]:
         raise ValueError("Coarse mapped volume error exceeds 5%")
