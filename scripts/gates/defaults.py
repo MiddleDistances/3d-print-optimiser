@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -57,21 +58,31 @@ def first(value):
 
 
 def summary(c):
-    return {k: first(c[k]) for k in FIELDS if k in c and c[k] != []}
+    out = {k: first(c[k]) for k in FIELDS if k in c and c[k] != []}
+    if isinstance(c.get("filament_settings_id"), list):
+        out["filament_count"] = len(c["filament_settings_id"])
+    return out
 
 
 def validate(c):
     s = summary(c)
+    fil_ids = c.get("filament_settings_id") or []
+    fil_types = c.get("filament_type") or []
+    if not isinstance(fil_ids, list):
+        fil_ids = [fil_ids]
+    if not isinstance(fil_types, list):
+        fil_types = [fil_types]
     if (
         (
             s.get("printer_settings_id"),
             s.get("nozzle_volume_type"),
-            s.get("filament_settings_id"),
         )
-        != LOCK
+        != LOCK[:2]
         or c.get("nozzle_diameter") != ["0.4"]
-        or c.get("filament_type") != ["PLA"]
-        or len(c["filament_settings_id"]) != 1
+        or not fil_ids
+        or len(fil_ids) != len(fil_types)
+        or any(f != LOCK[2] for f in fil_ids)
+        or any(t != "PLA" for t in fil_types)
         or c.get("post_process")
     ):
         raise ValueError(
@@ -125,10 +136,11 @@ def selected(root):
     c = json.loads((root / "BambuStudio.conf").read_text(encoding="utf-8-sig"))
     p = c["presets"]
     machine = p["machine"]
+    filaments = p.get("filaments") or []
     if (
-        len(p["filaments"]) != 1
-        or (machine, c.get("nozzle_volume_types", {}).get(machine), p["filaments"][0])
-        != LOCK
+        not filaments
+        or (machine, c.get("nozzle_volume_types", {}).get(machine)) != LOCK[:2]
+        or any(f != LOCK[2] for f in filaments)
     ):
         raise ValueError(
             "Saved selection differs from P2S standard 0.4 PLA Basic. Supply a matching 3MF."
@@ -144,11 +156,11 @@ def selected(root):
         raise ValueError("Unverified build surface. Use a saved editable project.")
     presets = [
         resolve(root, k, n)
-        for k, n in zip(KINDS, (p["process"], p["filaments"][0], machine))
+        for k, n in zip(KINDS, (p["process"], filaments[0], machine))
     ]
     process, filament, printer = presets
     process["print_settings_id"] = p["process"]
-    filament["filament_settings_id"] = p["filaments"]
+    filament["filament_settings_id"] = [filaments[0]]
     printer["printer_settings_id"] = machine
     if printer.get("nozzle_diameter") != ["0.4"] or filament.get("filament_type") != [
         "PLA"
@@ -158,7 +170,8 @@ def selected(root):
     expected = summary({**printer, **filament, **process})
     expected.update(
         printer_settings_id=machine,
-        filament_settings_id=p["filaments"][0],
+        filament_settings_id=filaments[0],
+        filament_count=1,
         print_settings_id=p["process"],
         nozzle_volume_type=LOCK[1],
     )
@@ -209,13 +222,96 @@ def create(stl, out, profiles, expected):
         return actual
 
 
+def doctor() -> dict:
+    """Inspect local machine capabilities without logging Studio credentials."""
+    eng = engine()
+    eng_ok = eng.is_file() and os.access(eng, os.X_OK)
+    cfg_dir = config_root()
+    conf_file = cfg_dir / "BambuStudio.conf"
+    py_ver = ".".join(str(x) for x in sys.version_info[:3])
+    py_ok = sys.version_info >= (3, 11)
+
+    modules = {}
+    for mod in ("numpy", "scipy", "trimesh", "cadquery", "build123d"):
+        modules[mod] = importlib.util.find_spec(mod) is not None
+
+    cholmod_env = os.getenv("PRINT_CHOLMOD")
+    cholmod_ok = bool(cholmod_env and Path(cholmod_env).is_file())
+    ccx = shutil.which("ccx")
+    gmsh = shutil.which("gmsh")
+
+    capabilities = {
+        "native_slicing": eng_ok,
+        "saved_defaults_reader": conf_file.is_file(),
+        "printability_audit": True,
+        "fit_and_coupons": True,
+        "path_fea": modules["numpy"] and modules["scipy"],
+        "path_fea_cholmod": modules["numpy"] and modules["scipy"] and cholmod_ok,
+        "cad_build123d": modules["build123d"],
+        "cad_cadquery": modules["cadquery"],
+        "mesh_trimesh": modules["trimesh"],
+        "legacy_calculix": bool(ccx and gmsh and modules["numpy"] and modules["scipy"]),
+    }
+    warnings = []
+    if not py_ok:
+        warnings.append(f"Python {py_ver} is below recommended 3.11+")
+    if not eng_ok:
+        warnings.append(f"Bambu Studio executable not found or not executable: {eng}")
+    if not conf_file.is_file():
+        warnings.append(
+            "Saved Studio config not found; supply an editable 3MF or set BAMBU_CONFIG_HOME"
+        )
+    if not capabilities["path_fea"]:
+        warnings.append(
+            "numpy/scipy missing in this interpreter; Gate 2 path FEA unavailable"
+        )
+    return {
+        "ok": eng_ok,
+        "python": {
+            "executable": sys.executable,
+            "version": py_ver,
+            "recommended_ok": py_ok,
+        },
+        "bambu_studio": {
+            "path": str(eng),
+            "available": eng_ok,
+            "config_dir_exists": cfg_dir.is_dir(),
+            "saved_config_present": conf_file.is_file(),
+        },
+        "python_modules": modules,
+        "external_tools": {
+            "PRINT_CHOLMOD": cholmod_ok,
+            "ccx": bool(ccx),
+            "gmsh": bool(gmsh),
+        },
+        "capabilities": capabilities,
+        "warnings": warnings,
+    }
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     src = ap.add_mutually_exclusive_group()
     src.add_argument("--project", type=Path)
     src.add_argument("--stl", type=Path)
+    src.add_argument(
+        "--doctor",
+        action="store_true",
+        help="Check Python, Bambu Studio, and solver capabilities without reading credentials",
+    )
     ap.add_argument("--out", type=Path)
+    ap.add_argument(
+        "--history",
+        type=Path,
+        default=None,
+        help="Optional print-history.jsonl to report empirical time/mass/fit calibration",
+    )
     a = ap.parse_args()
+    if a.doctor:
+        if a.out:
+            ap.error("--doctor cannot be combined with --out")
+        print(json.dumps(doctor(), indent=2))
+        return
     if bool(a.stl) != bool(a.out):
         ap.error("Use --stl with --out")
     if a.project:
@@ -225,16 +321,24 @@ def main():
         if a.stl:
             s = create(a.stl, a.out, profiles, s)
     path = a.project or a.out
-    print(
-        json.dumps(
-            dict(
-                source="project" if a.project else "Studio saved presets",
-                settings=s,
-                sha256=hashlib.sha256(path.read_bytes()).hexdigest() if path else None,
-            ),
-            indent=2,
-        )
+    payload = dict(
+        source="project" if a.project else "Studio saved presets",
+        settings=s,
+        sha256=hashlib.sha256(path.read_bytes()).hexdigest() if path else None,
     )
+    if a.history:
+        scripts_root = str(Path(__file__).resolve().parents[1])
+        if scripts_root not in sys.path:
+            sys.path.insert(0, scripts_root)
+        import history as history_mod
+
+        payload["history_calibration"] = history_mod.summarize_history(
+            a.history,
+            printer=s.get("printer_settings_id"),
+            nozzle_mm=float(s["nozzle_diameter"]) if s.get("nozzle_diameter") else None,
+            filament=s.get("filament_settings_id"),
+        )
+    print(json.dumps(payload, indent=2))
 
 
 if __name__ == "__main__":

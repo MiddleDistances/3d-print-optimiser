@@ -6,6 +6,26 @@ import json
 import math
 from pathlib import Path
 
+from assembly_checks import (
+    check_clearances,
+    check_insertion_sweeps,
+    check_seating_contacts,
+    check_tool_access,
+    pack_interface_tests,
+)
+
+__all__ = [
+    "catalogue",
+    "check_clearances",
+    "check_insertion_sweeps",
+    "check_seating_contacts",
+    "check_tool_access",
+    "compile_study",
+    "datum_check",
+    "digest",
+    "pack_interface_tests",
+]
+
 
 def digest(value):
     return hashlib.sha256(

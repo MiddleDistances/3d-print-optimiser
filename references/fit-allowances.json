@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "baseline_machine": {
+    "printer": "Bambu Lab P2S 0.4 nozzle",
+    "nozzle_mm": 0.4,
+    "default_material": "PLA"
+  },
+  "notes": "Baseline FDM printed allowances separating nominal hardware dimensions from CAD/printed geometry. Override with observed print-history.jsonl measurements whenever available.",
+  "materials": {
+    "PLA": {
+      "shrinkage_pct": 0.2,
+      "bore_extra_mm": 0.0,
+      "shaft_extra_mm": 0.0,
+      "elephant_foot_chamfer_mm": 0.4
+    },
+    "PETG": {
+      "shrinkage_pct": 0.35,
+      "bore_extra_mm": 0.05,
+      "shaft_extra_mm": -0.05,
+      "elephant_foot_chamfer_mm": 0.5
+    },
+    "ABS": {
+      "shrinkage_pct": 0.7,
+      "bore_extra_mm": 0.10,
+      "shaft_extra_mm": -0.08,
+      "elephant_foot_chamfer_mm": 0.5
+    },
+    "ASA": {
+      "shrinkage_pct": 0.65,
+      "bore_extra_mm": 0.10,
+      "shaft_extra_mm": -0.08,
+      "elephant_foot_chamfer_mm": 0.5
+    },
+    "TPU": {
+      "shrinkage_pct": 0.2,
+      "bore_extra_mm": -0.05,
+      "shaft_extra_mm": 0.0,
+      "elephant_foot_chamfer_mm": 0.4
+    }
+  },
+  "orientation_adjustments": {
+    "vertical": {
+      "description": "Hole/shaft axis parallel to Z (printed as circular XY layers)",
+      "bore_extra_mm": 0.0,
+      "recommended_profile": "circular"
+    },
+    "horizontal": {
+      "description": "Hole/shaft axis perpendicular to Z (cross-layer ceiling sag)",
+      "bore_extra_mm": 0.12,
+      "recommended_profile": "teardrop_45deg_or_flat_top"
+    }
+  },
+  "generic_fits_mm": {
+    "bore": {
+      "press": 0.08,
+      "snug": 0.18,
+      "slip": 0.28,
+      "loose": 0.40
+    },
+    "shaft": {
+      "press": -0.05,
+      "snug": -0.15,
+      "slip": -0.25,
+      "loose": -0.35
+    },
+    "mating_gap": {
+      "snug": 0.15,
+      "slip": 0.25,
+      "loose": 0.40
+    }
+  },
+  "bearings": {
+    "608": {"od_mm": 22.0, "id_mm": 8.0, "width_mm": 7.0},
+    "F608": {"od_mm": 22.0, "id_mm": 8.0, "width_mm": 7.0, "flange_od_mm": 25.0},
+    "688": {"od_mm": 16.0, "id_mm": 8.0, "width_mm": 5.0},
+    "6700": {"od_mm": 15.0, "id_mm": 10.0, "width_mm": 4.0},
+    "6800": {"od_mm": 19.0, "id_mm": 10.0, "width_mm": 5.0},
+    "6900": {"od_mm": 22.0, "id_mm": 10.0, "width_mm": 6.0},
+    "6000": {"od_mm": 26.0, "id_mm": 10.0, "width_mm": 8.0},
+    "623": {"od_mm": 10.0, "id_mm": 3.0, "width_mm": 4.0},
+    "624": {"od_mm": 13.0, "id_mm": 4.0, "width_mm": 5.0},
+    "625": {"od_mm": 16.0, "id_mm": 5.0, "width_mm": 5.0},
+    "MR105": {"od_mm": 10.0, "id_mm": 5.0, "width_mm": 4.0},
+    "MR106": {"od_mm": 10.0, "id_mm": 6.0, "width_mm": 3.0},
+    "MR115": {"od_mm": 11.0, "id_mm": 5.0, "width_mm": 4.0},
+    "MR126": {"od_mm": 12.0, "id_mm": 6.0, "width_mm": 4.0},
+    "MR128": {"od_mm": 12.0, "id_mm": 8.0, "width_mm": 3.5},
+    "6702": {"od_mm": 21.0, "id_mm": 15.0, "width_mm": 4.0}
+  },
+  "bearing_housing_offsets_mm": {
+    "press": 0.08,
+    "snug": 0.16,
+    "slip": 0.26
+  },
+  "fasteners": {
+    "M2": {
+      "nominal_mm": 2.0,
+      "clearance_close_mm": 2.2,
+      "clearance_standard_mm": 2.4,
+      "clearance_loose_mm": 2.6,
+      "plastic_tap_mm": 1.85,
+      "shcs_head_od_mm": 3.8,
+      "shcs_cbore_od_mm": 4.3,
+      "shcs_head_h_mm": 2.0,
+      "hex_nut_af_mm": 4.0,
+      "hex_nut_pocket_af_mm": 4.25
+    },
+    "M2.5": {
+      "nominal_mm": 2.5,
+      "clearance_close_mm": 2.7,
+      "clearance_standard_mm": 2.9,
+      "clearance_loose_mm": 3.1,
+      "plastic_tap_mm": 2.3,
+      "shcs_head_od_mm": 4.5,
+      "shcs_cbore_od_mm": 5.0,
+      "shcs_head_h_mm": 2.5,
+      "hex_nut_af_mm": 5.0,
+      "hex_nut_pocket_af_mm": 5.25
+    },
+    "M3": {
+      "nominal_mm": 3.0,
+      "clearance_close_mm": 3.2,
+      "clearance_standard_mm": 3.4,
+      "clearance_loose_mm": 3.6,
+      "plastic_tap_mm": 2.8,
+      "shcs_head_od_mm": 5.5,
+      "shcs_cbore_od_mm": 6.0,
+      "shcs_head_h_mm": 3.0,
+      "hex_nut_af_mm": 5.5,
+      "hex_nut_pocket_af_mm": 5.75
+    },
+    "M4": {
+      "nominal_mm": 4.0,
+      "clearance_close_mm": 4.25,
+      "clearance_standard_mm": 4.5,
+      "clearance_loose_mm": 4.75,
+      "plastic_tap_mm": 3.75,
+      "shcs_head_od_mm": 7.0,
+      "shcs_cbore_od_mm": 7.6,
+      "shcs_head_h_mm": 4.0,
+      "hex_nut_af_mm": 7.0,
+      "hex_nut_pocket_af_mm": 7.3
+    },
+    "M5": {
+      "nominal_mm": 5.0,
+      "clearance_close_mm": 5.25,
+      "clearance_standard_mm": 5.5,
+      "clearance_loose_mm": 5.8,
+      "plastic_tap_mm": 4.7,
+      "shcs_head_od_mm": 8.5,
+      "shcs_cbore_od_mm": 9.2,
+      "shcs_head_h_mm": 5.0,
+      "hex_nut_af_mm": 8.0,
+      "hex_nut_pocket_af_mm": 8.3
+    },
+    "M6": {
+      "nominal_mm": 6.0,
+      "clearance_close_mm": 6.3,
+      "clearance_standard_mm": 6.6,
+      "clearance_loose_mm": 6.9,
+      "plastic_tap_mm": 5.65,
+      "shcs_head_od_mm": 10.0,
+      "shcs_cbore_od_mm": 10.8,
+      "shcs_head_h_mm": 6.0,
+      "hex_nut_af_mm": 10.0,
+      "hex_nut_pocket_af_mm": 10.35
+    }
+  },
+  "heat_set_inserts": {
+    "M2": {"nominal_od_mm": 3.5, "hole_id_mm": 3.2, "min_depth_mm": 4.5, "min_boss_od_mm": 6.4},
+    "M2.5": {"nominal_od_mm": 4.0, "hole_id_mm": 3.6, "min_depth_mm": 5.0, "min_boss_od_mm": 7.2},
+    "M3": {"nominal_od_mm": 4.6, "hole_id_mm": 4.0, "min_depth_mm": 6.0, "min_boss_od_mm": 8.0},
+    "M4": {"nominal_od_mm": 6.0, "hole_id_mm": 5.6, "min_depth_mm": 8.5, "min_boss_od_mm": 10.4},
+    "M5": {"nominal_od_mm": 7.1, "hole_id_mm": 6.4, "min_depth_mm": 10.0, "min_boss_od_mm": 12.2}
+  }
+}

@@ -21,3 +21,11 @@ These are accumulated slice and elastic-model findings from a 0.4 mm standard P2
 ## Preserve the recipe
 
 Imported defaults may have supports disabled. Review overhangs first. A historical plate lost 18.18 g of supports and about 42 minutes in Studio because enable_support and support_type were missing from different_settings_to_system[0]. Preserve both flags on patched copies, alongside all intentional preset overrides. Recheck enabled supports, local walls, angles, shell minima and bridge feeds. Studio GUI parity is separate from CLI execution and physical behaviour. Record independent outcomes and hashes in the current project.
+
+## Size free walls and inspect contact
+
+Run `python3 scripts/fit.py wall-gauges plate.3mf --max-lines 6` or pass resolved process JSON. For one line use the outer width. For n ≥ 2 use 2 × outer width + (n − 2) × inner width − (n − 1) × layer height × (1 − π/4). The first layer uses initial width for both roles and initial print height. This rounded-bead estimate assumes one outer path per side. Resolve inheritance and local overrides first. Variable widths, gap fill, compensation and actual wall counts can change the result.
+
+Inspect `adhesion.first_layer_islands` from the G-code screen. Each connected part footprint excludes brim and support. Area and minimum width are estimates on a quarter-line grid. The width uses the narrower bounding dimension or a sustained axis-aligned cross section spanning three bead widths. Angled, short or tapered fingers may escape detection. Check actual paths across each critical neck. A narrow contact warning indicates roughly one or two lines and carries no universal dimensional limit. Verify adhesion aids separately.
+
+For Classic with missing features, single perimeters or narrow contact, change only wall_generator to arachne and re-slice the same plate. Compare surviving paths, tolerances, contact, support removal, mass and total time. A combined bridge-speed recipe confounds this test. Keep measured failures and remedies in project-local print-history.jsonl, separate from predictions. Never widen a flexure automatically. Section stiffness depends cubically on bending thickness for a rectangular beam. Recheck insertion, engagement, travel and load response using the existing structural workflow.

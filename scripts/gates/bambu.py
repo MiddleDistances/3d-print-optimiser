@@ -29,6 +29,7 @@ from pathlib import Path
 from arcs import points
 import defaults
 from archive import sha256 as digest
+import printability
 
 ENGINE = defaults.engine()
 FIELDS = """printer_settings_id print_settings_id filament_settings_id nozzle_diameter
@@ -140,10 +141,12 @@ def inspect_project(path: Path):
         raise ValueError("Expected one populated plate per project")
     if (
         cfg.get("post_process")
-        or len(cfg["filament_settings_id"]) != 1
+        or len(cfg["filament_settings_id"]) < 1
         or len(cfg["nozzle_diameter"]) != 1
     ):
-        raise ValueError("Requires one filament, one nozzle and no post-processing")
+        raise ValueError(
+            "Requires at least one filament, one nozzle and no post-processing"
+        )
 
     # Map object_id -> identify_id from <plate><model_instance>
     identify_by_oid: dict[str, list[str]] = defaultdict(list)
@@ -184,9 +187,43 @@ def inspect_project(path: Path):
         objects[oid] = obj_meta
 
     expected = {}
+    # Some single-spool P2S projects retain a value for each nozzle option.
+    # Compare the actual Standard option only when explicitly identified.
     for key in dict.fromkeys(FIELDS + defaults.FIELDS):
         value = cfg[key]
-        expected[key] = value[0] if isinstance(value, list) else value
+        if isinstance(value, list):
+            filament_keys = {
+                "filament_max_volumetric_speed",
+                "filament_flow_ratio",
+                "nozzle_temperature",
+                "nozzle_temperature_initial_layer",
+            }
+            process_keys = {
+                "bridge_speed",
+                "inner_wall_speed",
+                "outer_wall_speed",
+                "sparse_infill_speed",
+                "travel_speed",
+                "default_acceleration",
+            }
+            variants = cfg.get(
+                "filament_extruder_variant"
+                if key in filament_keys
+                else "print_extruder_variant",
+                [],
+            )
+            if (
+                key in filament_keys | process_keys
+                and len(cfg["filament_settings_id"]) == 1
+                and cfg.get("nozzle_volume_type") == ["Standard"]
+                and len(variants) == len(value) > 1
+                and variants[0] == "Direct Drive Standard"
+                and variants.count("Direct Drive Standard") == 1
+            ):
+                value = value[:1]
+            expected[key] = value[0] if len(value) == 1 else list(value)
+        else:
+            expected[key] = value
 
     def _f(key: str, default: float) -> float:
         val = cfg.get(key, default)
@@ -194,6 +231,17 @@ def inspect_project(path: Path):
             val = val[0]
         return float(val) if val not in (None, "") else default
 
+    def _flist(key: str, default: float, count: int) -> list[float]:
+        val = cfg.get(key, default)
+        if isinstance(val, list):
+            vals = [float(v) if v not in (None, "") else default for v in val]
+            if len(vals) < count:
+                vals.extend([vals[-1] if vals else default] * (count - len(vals)))
+            return vals[:count]
+        single = float(val) if val not in (None, "") else default
+        return [single] * count
+
+    n_fil = len(cfg["filament_settings_id"])
     default_lw = _f("line_width", 0.42)
     diff_sys = cfg.get("different_settings_to_system") or []
     proc_overrides = set(filter(None, diff_sys[0].split(";"))) if diff_sys else set()
@@ -203,10 +251,18 @@ def inspect_project(path: Path):
             if req_key not in proc_overrides:
                 gui_parity_missing.append(req_key)
 
+    max_vol_val = expected["filament_max_volumetric_speed"]
+    max_vol_num = (
+        float(max_vol_val[0]) if isinstance(max_vol_val, list) else float(max_vol_val)
+    )
     filament_meta = {
+        "filament_count": n_fil,
+        "filament_ids": list(cfg["filament_settings_id"]),
         "diameter_mm": _f("filament_diameter", 1.75),
         "density_g_cm3": _f("filament_density", 1.26),
-        "max_volumetric_speed": float(expected["filament_max_volumetric_speed"]),
+        "diameters_mm": _flist("filament_diameter", 1.75, n_fil),
+        "densities_g_cm3": _flist("filament_density", 1.26, n_fil),
+        "max_volumetric_speed": max_vol_num,
         "layer_height": float(expected["layer_height"]),
         "line_width": default_lw,
         "gui_parity_missing": gui_parity_missing,
@@ -248,16 +304,20 @@ def patch_project(
                 f"Unknown global setting {key!r} in project_settings.config"
             )
         if isinstance(cfg[key], list):
-            cfg[key][0] = val
+            cfg[key] = [val] * len(cfg[key])
         else:
             cfg[key] = val
 
     # Studio GUI merges only listed overrides into installed system presets.
-    # P2S project slots are process, single filament, machine.
-    groups = cfg.setdefault("different_settings_to_system", ["", "", ""])
-    if len(groups) != 3:
-        raise ValueError("Expected P2S process, filament and machine preset slots")
-    keys = [{"enable_support", "support_type"}, set(), set()]
+    # P2S project slots are [process, filament_0, ..., filament_{N-1}, machine].
+    n_fil = len(cfg["filament_settings_id"])
+    groups = cfg.setdefault("different_settings_to_system", [""] * (2 + n_fil))
+    if len(groups) != 2 + n_fil:
+        raise ValueError(
+            f"Expected {2 + n_fil} preset override slots (process, {n_fil} filament(s), machine)"
+        )
+    keys = [set() for _ in range(2 + n_fil)]
+    keys[0].update({"enable_support", "support_type"})
     if set_globals:
         presets = [
             defaults.resolve(defaults.config_root(), kind, name)
@@ -274,7 +334,13 @@ def patch_project(
             key = spec.partition("=")[0]
             slots = [i for i, preset in enumerate(presets) if key in preset]
             if len(slots) == 1:
-                keys[slots[0]].add(key)
+                if slots[0] == 0:
+                    keys[0].add(key)
+                elif slots[0] == 1:
+                    for fi in range(1, 1 + n_fil):
+                        keys[fi].add(key)
+                else:
+                    keys[-1].add(key)
             elif key in {"different_settings_to_system", "inherits_group"}:
                 raise ValueError("Preset metadata cannot be changed via --set")
             else:
@@ -547,9 +613,16 @@ def run_bambu_slice(
 
 
 def parse_gcode_stats(gcode_path: Path, filament_meta: dict) -> dict:
-    """Stream plate_1.gcode for per-feature speeds, extrusion mass, travel, and flow ceiling."""
-    area_mm2 = math.pi * (filament_meta["diameter_mm"] / 2.0) ** 2
-    g_per_mm = area_mm2 * filament_meta["density_g_cm3"] / 1000.0
+    """Stream plate_1.gcode for per-feature speeds, extrusion mass, travel, tool changes, and flow ceiling."""
+    diams = filament_meta.get("diameters_mm") or [filament_meta["diameter_mm"]]
+    densities = filament_meta.get("densities_g_cm3") or [filament_meta["density_g_cm3"]]
+
+    def g_per_mm_for(tool_idx: int) -> float:
+        idx = tool_idx if 0 <= tool_idx < len(diams) else 0
+        d = diams[idx]
+        rho = densities[idx] if idx < len(densities) else densities[0]
+        return math.pi * (d / 2.0) ** 2 * rho / 1000.0
+
     # Per-feature rounded-bead volumetric speed ceiling (mm/s)
     h = filament_meta["layer_height"]
     max_vol = filament_meta["max_volumetric_speed"]
@@ -571,11 +644,14 @@ def parse_gcode_stats(gcode_path: Path, filament_meta: dict) -> dict:
     layers = 0
     total_extrude_dist = 0.0
     total_travel_dist = 0.0
+    active_tool: int | None = None
+    filament_changes = 0
 
     feat_max_feed: dict[str, float] = defaultdict(float)
-    feat_e_mm: dict[str, float] = defaultdict(float)
+    feat_g: dict[str, float] = defaultdict(float)
     feat_dist_mm: dict[str, float] = defaultdict(float)
     feat_flow_lim_mm: dict[str, float] = defaultdict(float)
+    tool_g: dict[str, float] = defaultdict(float)
 
     with gcode_path.open("r", encoding="utf-8", errors="replace") as stream:
         for line in stream:
@@ -596,6 +672,14 @@ def parse_gcode_stats(gcode_path: Path, filament_meta: dict) -> dict:
                 for axis, val in m:
                     if axis == "E":
                         e_pos = float(val)
+                continue
+            if line.startswith("T") and len(line) > 1:
+                tok = line.split(";", 1)[0].strip().split()[0]
+                if tok != "T65535" and tok[1:].isdigit():
+                    idx = int(tok[1:])
+                    if active_tool is not None and idx != active_tool:
+                        filament_changes += 1
+                    active_tool = idx
                 continue
             if not line.startswith(("G0 ", "G1 ", "G2 ", "G3 ")):
                 continue
@@ -628,9 +712,12 @@ def parse_gcode_stats(gcode_path: Path, filament_meta: dict) -> dict:
                     dist = sum(math.dist(a, b) for a, b in zip(curve, curve[1:]))
                 x, y = nx, ny
                 if de > 0.0:
+                    tool_idx = active_tool if active_tool is not None else 0
+                    mass_g = de * g_per_mm_for(tool_idx)
                     total_extrude_dist += dist
-                    feat_e_mm[feature] += de
+                    feat_g[feature] += mass_g
                     feat_dist_mm[feature] += dist
+                    tool_g[f"T{tool_idx}"] += mass_g
                     if feed > feat_max_feed[feature]:
                         feat_max_feed[feature] = feed
                     feat_ceil = ceiling_for(feature)
@@ -640,11 +727,11 @@ def parse_gcode_stats(gcode_path: Path, filament_meta: dict) -> dict:
                     total_travel_dist += dist
 
     by_feature = {}
-    for k in sorted(set(feat_e_mm) | set(feat_max_feed)):
+    for k in sorted(set(feat_g) | set(feat_max_feed)):
         dist = feat_dist_mm[k]
         by_feature[k] = {
             "max_feed_mm_s": round(feat_max_feed[k], 2),
-            "extruded_g": round(feat_e_mm[k] * g_per_mm, 3),
+            "extruded_g": round(feat_g[k], 3),
             "path_mm": round(dist, 1),
             "flow_limited_pct": round(100.0 * feat_flow_lim_mm[k] / dist, 1)
             if dist > 0
@@ -659,11 +746,20 @@ def parse_gcode_stats(gcode_path: Path, filament_meta: dict) -> dict:
         "travel_ratio_pct": round(100.0 * total_travel_dist / total_path, 2)
         if total_path > 0
         else 0.0,
+        "filament_changes": filament_changes,
+        "extruder_grams": {k: round(v, 3) for k, v in sorted(tool_g.items())},
         "features": by_feature,
     }
 
 
-def verify(folder: Path, sha: str, project, include_gcode_stats: bool = False) -> dict:
+def verify(
+    folder: Path,
+    sha: str,
+    project,
+    include_gcode_stats: bool = False,
+    include_printability: bool = False,
+    history_summary: dict | None = None,
+) -> dict:
     version, expected, objects, filament_meta = project
     r = json.loads((folder / "slice.json").read_text())
     raw = json.loads((folder / "result.json").read_text())
@@ -682,6 +778,11 @@ def verify(folder: Path, sha: str, project, include_gcode_stats: bool = False) -
     seconds = plate["total_predication"]
     grams = sum(f["total_used_g"] for f in plate["filaments"])
     support = sum(v for k, v in features.items() if k.lower().startswith("support"))
+    prime_tower_seconds = sum(
+        float(v)
+        for k, v in features.items()
+        if any(tok in k.lower() for tok in ("prime tower", "wipe tower", "flush"))
+    )
     if (
         not features
         or not all(math.isfinite(v) and v > 0 for v in (seconds, grams))
@@ -702,19 +803,32 @@ def verify(folder: Path, sha: str, project, include_gcode_stats: bool = False) -
                 break
             key, sep, value = line[2:].strip().partition(" = ")
             if sep and key in expected:
-                actual[key] = value.strip('"')
+                actual[key] = value.strip()
         else:
             raise ValueError("Incomplete G-code config")
 
-    def _same_val(exp: str, got: str | None) -> bool:
-        if got == exp:
+    def _same_scalar(exp: str, got: str) -> bool:
+        got_clean = got.strip().strip('"')
+        exp_clean = str(exp).strip().strip('"')
+        if got_clean == exp_clean:
             return True
-        if got is None:
-            return False
         try:
-            return math.isclose(float(exp), float(got), rel_tol=1e-9, abs_tol=1e-9)
+            return math.isclose(
+                float(exp_clean), float(got_clean), rel_tol=1e-9, abs_tol=1e-9
+            )
         except ValueError:
             return False
+
+    def _same_val(exp, got: str | None) -> bool:
+        if got is None:
+            return False
+        if isinstance(exp, list):
+            sep_char = ";" if ";" in got else ","
+            parts = [p.strip().strip('"') for p in got.split(sep_char)]
+            if len(parts) == len(exp):
+                return all(_same_scalar(e, g) for e, g in zip(exp, parts))
+            return False
+        return _same_scalar(exp, got)
 
     mismatch = {
         k: [v, actual.get(k)]
@@ -734,20 +848,47 @@ def verify(folder: Path, sha: str, project, include_gcode_stats: bool = False) -
         if _STDERR_ERR_RE.search(err_line) and "T65535" not in err_line:
             warnings.append(f"stderr: {err_line.strip()}")
 
+    clean_globals = {
+        k: (v.strip('"') if ";" not in v and "," not in v else v)
+        for k, v in actual.items()
+    }
     out = dict(
         input_sha256=sha,
         studio=version,
-        globals=actual,
+        globals=clean_globals,
         object_metadata=objects,
         seconds=seconds,
         grams=grams,
+        filament_count=filament_meta.get("filament_count", 1),
+        filaments=[
+            {
+                "id": item.get("id", idx + 1),
+                "type": item.get("type"),
+                "used_g": round(float(item.get("total_used_g", 0.0)), 3),
+            }
+            for idx, item in enumerate(plate.get("filaments", []))
+        ],
         support_seconds=support,
+        prime_tower_seconds=round(prime_tower_seconds, 2),
         feature_seconds=features,
         warnings=warnings,
         gcode_sha256=r["gcode_sha256"],
     )
     if include_gcode_stats:
         out["gcode_stats"] = parse_gcode_stats(gcode, filament_meta)
+    if include_printability:
+        out["printability"] = printability.analyze_gcode(
+            gcode, line_width_mm=filament_meta["line_width"]
+        )
+    if history_summary is not None:
+        scripts_root = str(Path(__file__).resolve().parents[1])
+        if scripts_root not in sys.path:
+            sys.path.insert(0, scripts_root)
+        import history as history_mod
+
+        out["history_calibration"] = history_mod.apply_bias(
+            seconds, grams, history_summary
+        )
     return out
 
 
@@ -757,6 +898,8 @@ def _slice_once(
     skip_ids: list[str],
     use_cache: bool,
     include_gcode_stats: bool,
+    include_printability: bool = False,
+    history_summary: dict | None = None,
 ) -> dict:
     sha = digest(path)
     project = inspect_project(path)
@@ -768,7 +911,14 @@ def _slice_once(
     dest = cache / key_material
     if use_cache and dest.exists():
         return dict(
-            verify(dest, sha, project, include_gcode_stats),
+            verify(
+                dest,
+                sha,
+                project,
+                include_gcode_stats,
+                include_printability,
+                history_summary,
+            ),
             cached=True,
             evidence=str(dest),
         )
@@ -779,14 +929,28 @@ def _slice_once(
             result = run_bambu_slice(path, stage, skip_ids)
             if result["status"] != "sliced" or result["process_returncode"] != 0:
                 raise ValueError((result["warnings"], result["stderr_tail"]))
-            row = verify(stage, sha, project, include_gcode_stats)
+            row = verify(
+                stage,
+                sha,
+                project,
+                include_gcode_stats,
+                include_printability,
+                history_summary,
+            )
             try:
                 stage.rename(dest)
             except OSError:
                 # Another concurrent worker published the same content-addressed key.
                 if dest.exists():
                     return dict(
-                        verify(dest, sha, project, include_gcode_stats),
+                        verify(
+                            dest,
+                            sha,
+                            project,
+                            include_gcode_stats,
+                            include_printability,
+                            history_summary,
+                        ),
                         cached=True,
                         evidence=str(dest),
                     )
@@ -798,7 +962,14 @@ def _slice_once(
     result = run_bambu_slice(path, run_dir, skip_ids)
     if result["status"] != "sliced" or result["process_returncode"] != 0:
         raise ValueError((result["warnings"], result["stderr_tail"]))
-    row = verify(run_dir, sha, project, include_gcode_stats)
+    row = verify(
+        run_dir,
+        sha,
+        project,
+        include_gcode_stats,
+        include_printability,
+        history_summary,
+    )
     return dict(row, cached=False, evidence=str(run_dir))
 
 
@@ -812,8 +983,28 @@ def evaluate(
     repeats: int,
     include_gcode_stats: bool,
     export_patched: Path | None,
+    include_printability: bool = False,
+    history_path: Path | None = None,
 ) -> dict:
-    inspect_project(path)
+    _, expected, _, _ = inspect_project(path)
+    history_summary = None
+    if history_path is not None:
+        scripts_root = str(Path(__file__).resolve().parents[1])
+        if scripts_root not in sys.path:
+            sys.path.insert(0, scripts_root)
+        import history as history_mod
+
+        fil_exp = expected.get("filament_settings_id")
+        fil_name = fil_exp[0] if isinstance(fil_exp, list) else fil_exp
+        history_summary = history_mod.summarize_history(
+            history_path,
+            printer=expected.get("printer_settings_id"),
+            nozzle_mm=float(expected["nozzle_diameter"])
+            if expected.get("nozzle_diameter")
+            else None,
+            filament=fil_name,
+        )
+
     needs_patch = bool(
         set_globals or set_objects or swaps or export_patched is not None
     )
@@ -842,6 +1033,8 @@ def evaluate(
                 skip_ids,
                 use_cache=True,
                 include_gcode_stats=include_gcode_stats,
+                include_printability=include_printability,
+                history_summary=history_summary,
             )
             if skip_ids:
                 row["skipped_identify_ids"] = skip_ids
@@ -854,6 +1047,8 @@ def evaluate(
                 skip_ids,
                 use_cache=False,
                 include_gcode_stats=include_gcode_stats,
+                include_printability=include_printability,
+                history_summary=history_summary,
             )
             for _ in range(repeats)
         ]
@@ -923,6 +1118,17 @@ def main() -> int:
         help="Parse G-code for per-feature speeds, mass, travel, and flow ceiling",
     )
     parser.add_argument(
+        "--printability",
+        action="store_true",
+        help="Run Gate 1 G-code printability checks (unsupported spans, bridges, trapped supports, seams)",
+    )
+    parser.add_argument(
+        "--history",
+        type=Path,
+        default=None,
+        help="Optional print-history.jsonl for advisory time/mass bias calibration",
+    )
+    parser.add_argument(
         "--export-patched",
         type=Path,
         default=None,
@@ -944,6 +1150,7 @@ def main() -> int:
             digest(Path(__file__))
             + digest(Path(defaults.__file__))
             + digest(Path(__file__).with_name("archive.py"))
+            + digest(Path(__file__).with_name("printability.py"))
         ).encode()
     ).hexdigest()[:24]
     cache = args.cache.resolve() / engine_sha / code_sig
@@ -961,6 +1168,8 @@ def main() -> int:
                 args.repeats,
                 args.gcode_stats,
                 args.export_patched,
+                include_printability=args.printability,
+                history_path=args.history,
             )
         except Exception as exc:
             row = {"error": f"{type(exc).__name__} {exc}"}

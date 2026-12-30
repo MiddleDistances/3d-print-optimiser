@@ -4,29 +4,30 @@ Work in a new local project directory. Set G to the absolute scripts/gates direc
 
 ## Import the control
 
-For an existing one-plate project, keep all its settings and placement. Run the first command below. For a new model, use the next two commands instead. Export oriented, manifold STL in mm after reviewing native CAD. Never reorient a protected part automatically.
+Run a quick preflight on a new machine first, then inspect an existing one-plate project or create a fresh control from an oriented STL:
 
-    python3 -B "$G/defaults.py" --project control.3mf
+    python3 -B "$G/defaults.py" --doctor
+    python3 -B "$G/defaults.py" --project control.3mf --history print-history.jsonl
     python3 -B "$G/defaults.py"
     python3 -B "$G/defaults.py" --stl oriented.stl --out control.3mf
 
 The reader selects the last saved Studio machine, process, nozzle flow, filament and surface. It resolves inherited presets and included machine templates locally. It compares key fields against Studio's actual exported configuration. This is separate from unsaved GUI edits, hardware, loaded spool, dynamic calibration and speed mode. Use BAMBU_CONFIG_HOME for a nonstandard Studio configuration directory and BAMBU_STUDIO for the native executable. Never log the configuration or account records. A missing, ambiguous or unsupported selection requires a matching Studio project. On macOS a sandboxed graphical export can abort. Use the permitted native execution environment or a saved project. Do not switch slicers.
 
-The new-model importer supports a single standard 0.4 mm P2S nozzle, Bambu PLA Basic and Textured PEI. Use a saved project for other verified bed choices. Preserve first-layer settings, support gaps, nozzle and bed temperatures, cooling, filament flow, volumetric cap, movement limits and project overrides. Inspect the resulting header and object metadata. A preset label can differ from the effective layer height. Never assume new projects require supports off just because that is the saved default.
+The new-model importer supports a standard 0.4 mm P2S nozzle, Bambu PLA Basic (single- and multi-filament/multicolour projects) and Textured PEI. Use a saved project for other verified bed choices. Preserve first-layer settings, support gaps, nozzle and bed temperatures, cooling, filament flow, volumetric cap, movement limits, per-object colour/extruder assignments and project overrides. Inspect the resulting header and object metadata. A preset label can differ from the effective layer height. Never assume new projects require supports off just because that is the saved default.
 
 ## Gate 0. Geometry and interfaces
 
-Verify validity, manifoldness, units, print orientation and protected features before slicing. For changing CAD, check mating surfaces, holes, wall continuity, fastener lands, moving envelopes, assembly and tool access. Use pipeline.gate0_assembly_clearance with a build123d candidate in installed coordinates, labelled STEP assembly and unique replacement suffix for a flat assembly hierarchy. Its default 0.001 mm³ intersection tolerance is a numerical screen. Review physical gaps and swept volumes separately. For a standalone part explicitly record which assembly checks are inapplicable. The CLI checks archive geometry only. Use a project adapter for multi-body, painted, shared, rotated or modifier meshes.
+Verify validity, manifoldness, units, print orientation, printed fit allowances (`scripts/fit.py`), and protected features before slicing. For changing CAD, check mating surfaces, holes, wall continuity, fastener lands, moving envelopes, assembly insertion sweeps and tool access (`scripts/assembly_checks.py`). Use `pipeline.gate0_assembly_clearance` with a build123d candidate in installed coordinates, labelled STEP assembly and unique replacement suffix for a flat assembly hierarchy. Its default 0.001 mm³ intersection tolerance is a numerical screen. Review physical gaps and swept volumes separately. For a standalone part explicitly record which assembly checks are inapplicable. The CLI checks archive geometry only. Use a project adapter for multi-body, painted, shared, rotated or modifier meshes.
 
 ## Gate 1. Isolated screening
 
 Example with a unique object name from the control. Use numeric object IDs for repeated names. Always use new output filenames. Examples below assume an object named oriented.stl.
 
-    python3 -B "$G/bambu.py" control.3mf --cache cache --gcode-stats
+    python3 -B "$G/bambu.py" control.3mf --cache cache --gcode-stats --printability
     python3 -B "$G/bambu.py" control.3mf --cache cache --object oriented.stl:wall_loops=4 --export-patched trial.3mf
-    python3 -B "$G/bambu.py" trial.3mf --cache cache --only oriented.stl --gcode-stats
+    python3 -B "$G/bambu.py" trial.3mf --cache cache --only oriented.stl --gcode-stats --printability --history print-history.jsonl
 
-Read JSON, check ok, warnings, project and G-code hashes, feature time, supports, extrusion mass, travel and feed ceilings. Check missing ribs, bridge anchors and path continuity. Use --set only for intentional whole-project changes, --object for local process options and --swap target=path.stl only for upright simple independent components. Confirm position and bed seating after swaps. Keep original CAD, generated meshes and hashes in the project. The cache keys include archive, engine, code and skipped IDs. --jobs 4 is the default for independent plates. Use fresh repeats for close results. Never print an isolated screening slice.
+Read JSON, check ok, warnings, project and G-code hashes, feature time, supports, prime-tower seconds, per-filament grams, extrusion mass, travel, feed ceilings, and `printability` flags (unsupported roof/wall spans, long/unanchored bridges, single-perimeter layers, CAD-vs-slice size loss, trapped supports, vertically aligned seams, and low bed contact). `pipeline.py` runs `printability.analyze_gcode` automatically during Gate 1. Use --set only for intentional whole-project changes, --object for local process options and --swap target=path.stl only for upright simple independent components. Confirm position and bed seating after swaps. Keep original CAD, generated meshes and hashes in the project. The cache keys include archive, engine, code and skipped IDs. --jobs 4 is the default for independent plates. Use fresh repeats for close results. Never print an isolated screening slice.
 
 ## Gate 2. Matched structural verification
 

@@ -2,7 +2,7 @@
 
 Extract the 3d-print-optimiser folder under the skill directory used by your agent, for example ~/.agents/skills/. Keep SKILL.md directly inside that folder. Restart the agent if it caches available skills. No printer credentials or network access are needed for the local tools.
 
-First read four-gates.md. Run scripts/gates/defaults.py for a new model, or add --project for an existing editable 3MF. Resolve the saved Studio machine, nozzle, surface, process and filament before requesting any missing information. Keep all generated profiles and artefacts project-local. For the four-gate path use the built-in SciPy solver or compile fast.c with SuiteSparse. CalculiX and gmsh apply to the older simulation workflow.
+First read four-gates.md. Run `python3 -B scripts/gates/defaults.py --doctor` to inspect local Python, Bambu Studio, and solver readiness without reading credentials. Then run `scripts/gates/defaults.py` for a new model, or add `--project` for an existing editable 3MF. Resolve the saved Studio machine, nozzle, surface, process and filament before requesting any missing information. Keep all generated profiles and artefacts project-local. For the four-gate path use the built-in SciPy solver or compile fast.c with SuiteSparse. CalculiX and gmsh apply to the older simulation workflow.
 
 Start with a copy of an editable design and the printer owner’s native slicer project. Supply the printer and nozzle, filament, mating surfaces, installed orientation, loads and clearances when known. Keep other users’ project data outside the skill. If no machine is identified, show geometric alternatives only. Never infer a machine or material from this package.
 

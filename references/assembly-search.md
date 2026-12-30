@@ -20,3 +20,13 @@ Use a budget no larger than the product of the option counts. The compiler write
 If shared holes or contact patches would silently constrain a search, pass coupled=[dict(frame='spar', drive='offset')] to compile_study for the two-family example. Supply every family in each matched set. These complete alternatives append one site each after the ordinary sites. For each family, their choice indexes start immediately after its base options. The adapter can regenerate both sides of a joint from the same parameters. A matched set stays together during proposal and scoring. Never mix the resulting parts with incompatible base options.
 
 Test installation with a swept hardware solid from an accessible starting position. A seated bearing alone can miss an intervening rib. Check each solid of a multi-solid purchased assembly separately with bounding-box rejection. Preserve the rejected geometry and its reason before re-cutting. Hash and evaluate the new geometry again.
+
+## Reusable assembly check helpers
+
+Use `scripts/assembly_checks.py` (also re-exported from `scripts/assembly_search.py`) instead of rewriting CAD clash and sweep loops per project:
+
+- `check_clearances(parts, pairs=None, vol_tol_mm3=0.001, min_gap_mm=0.0)`: multi-solid AABB-rejected static overlap and optional minimum-gap check.
+- `check_insertion_sweeps(obstacles, sweeps, vol_tol_mm3=0.001)`: checks swept hardware/bearing solids (`{name, start_xyz, end_xyz, diameter_mm}` or prebuilt `shape`) from accessible entry to seated pose.
+- `check_tool_access(obstacles, access_specs, vol_tol_mm3=0.001)`: sweeps screwdriver/hex-key shafts and head clearances outward along fastener axes.
+- `check_seating_contacts(part_shape, contact_probes, min_overlap_mm3=0.01)`: confirms bearing shoulders, screw bosses, and mating lands retain real material.
+- `pack_interface_tests(clearance_report, seating_report, insertion_report=None, tool_access_report=None)`: builds the boolean `interface_tests` dict expected by `compile_study`.

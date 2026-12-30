@@ -8,6 +8,7 @@ import sys
 import archive
 import bambu
 import beads
+import printability
 
 HERE = Path(__file__).resolve().parent
 
@@ -185,15 +186,16 @@ def slice_plate(project, cache, *options):
     return row
 
 
-def gate1(project, target, loads, cache, pitch):
+def gate1(project, target, loads, cache, pitch, cad_size_mm=None):
     row = slice_plate(project, cache, "--only", target)
     path = Path(row["evidence"]) / "plate_1.gcode"
     if archive.sha256(path) != row["gcode_sha256"]:
         raise ValueError("G-code changed")
+    diag = printability.analyze_gcode(path, cad_size_mm=cad_size_mm)
     result = beads.solve_loads_config(path, loads, (pitch,))
     if not result["grids"][0]["vol_ok"]:
         raise ValueError("Coarse mapped volume error exceeds 5%")
-    return dict(slice=row, coarse=result)
+    return dict(slice=row, printability=diag, coarse=result)
 
 
 def stable_rank(pairs):
@@ -272,7 +274,17 @@ def main():
                 "Part placement changed. Transform loads explicitly with an adapter"
             )
         report["gate1"] = [
-            gate1(p, a.target, loads, cache, a.pitch[0]) for p in a.projects
+            gate1(
+                p,
+                a.target,
+                loads,
+                cache,
+                a.pitch[0],
+                cad_size_mm=audit["mesh_checks"][0]["size_mm"]
+                if len(audit.get("mesh_checks") or []) == 1
+                else None,
+            )
+            for p, audit in zip(a.projects, report["gate0"])
         ]
         for audit, screen in zip(report["gate0"], report["gate1"]):
             if audit["plate_sha256"] != screen["slice"]["input_sha256"]:
