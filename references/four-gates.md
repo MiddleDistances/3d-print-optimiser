@@ -24,12 +24,36 @@ Verify validity, manifoldness, units, print orientation (including `orient.py` n
 Example with a unique object name from the control. Use numeric object IDs for repeated names. Always use new output filenames. Examples below assume an object named oriented.stl.
 
     python3 -B "$G/bambu.py" control.3mf --cache cache --gcode-stats --printability --check-reliable
+    python3 -B "$G/bambu.py" control.3mf --cache cache --gcode-stats --printability --printability-preview defects.html
+    python3 -B "$G/printability.py" plate_1.gcode --preview defects.html
     python3 -B "$G/bambu.py" control.3mf --cache cache --object oriented.stl:wall_loops=4 --export-patched trial.3mf
     python3 -B "$G/bambu.py" trial.3mf --cache cache --only oriented.stl --gcode-stats --printability --history print-history.jsonl
     python3 -B "$G/reliable.py" audit control.3mf
     python3 -B "$G/reliable.py" patch control.3mf reliable.3mf --precision
 
-Read JSON, check ok, warnings, project and G-code hashes, feature time, supports, prime-tower seconds, per-filament grams, extrusion mass, travel, feed ceilings, `reliability_audit` (from `--check-reliable` / `--check-precision`), and `printability` flags (unsupported roof/wall spans, long/unanchored bridges, single-perimeter layers, CAD-vs-slice size loss, trapped supports, vertically aligned seams, low bed contact, Layer 1→2 bead-overlap/elephant-foot undercuts `first_transition_undercut`, and high-speed crossing infill `crossing_infill_high_speed`). `reliable.py` audits or patches editable P2S 0.4 PLA Basic `.3mf` copies to derated reliable (`0.24 mm`, `14 mm³/s`, `120 mm/s`, `gyroid`, `≥5` top shells) or precision (`0.16 mm`, `10 mm³/s`, `60 mm/s`, `25–30 mm/s` L1, `zig-zag`) limits while preserving `different_settings_to_system` override slots. `pipeline.py` runs `printability.analyze_gcode` automatically during Gate 1. Use --set only for intentional whole-project changes, --object for local process options and --swap target=path.stl only for upright simple independent components. Confirm position and bed seating after swaps. Keep original CAD, generated meshes and hashes in the project. The cache keys include archive, engine, code and skipped IDs. --jobs 4 is the default for independent plates. Use fresh repeats for close results. Never print an isolated screening slice.
+Read JSON, check ok, warnings, project and G-code hashes, feature time, supports, prime-tower seconds, per-filament grams, extrusion mass, travel, feed ceilings, `reliability_audit` (from `--check-reliable` / `--check-precision`), and `printability` flags (every flag carries a 3D `location_xyz` coordinate where local, plus `thermal`, `stability`, and `fan` telemetry). Pass `--preview defects.html` to `printability.py` (or `--printability-preview defects.html` to `bambu.py` on a single project) to export a self-contained, zero-CDN HTML5 3D defect viewer with orbit/zoom, a layer slider, role-coloured toolpaths, and clickable 3D defect pins. `reliable.py` audits or patches editable P2S 0.4 PLA Basic `.3mf` copies to derated reliable (`0.24 mm`, `14 mm³/s`, `120 mm/s`, `gyroid`, `≥5` top shells) or precision (`0.16 mm`, `10 mm³/s`, `60 mm/s`, `25–30 mm/s` L1, `zig-zag`) limits while preserving `different_settings_to_system` override slots. `pipeline.py` runs `printability.analyze_gcode` automatically during Gate 1. Use --set only for intentional whole-project changes, --object for local process options and --swap target=path.stl only for upright simple independent components. Confirm position and bed seating after swaps. Keep original CAD, generated meshes and hashes in the project. The cache keys include archive, engine, code and skipped IDs. --jobs 4 is the default for independent plates. Use fresh repeats for close results. Never print an isolated screening slice.
+
+### Gate 1 error-code remediation
+
+| Code | Trigger (`printability.py` / `orient.py`) | Concrete remediation |
+|---|---|---|
+| `standoff_warning` | Flat underside face (`≥2×` contact or `≥200 mm²`) sits `0.15–1.0 mm` above `Z=0` (`orient.py`) | Flush/recess the micro-protrusion or re-orient flat before creating `control.3mf`. |
+| `unsupported_roof_or_wall` | Long unbacked ceiling/wall overhang (e.g., lightning infill roof) | Increase infill density, switch to `gyroid`/vaulted geometry, or add targeted supports. |
+| `long_bridge` | Bridge span exceeds safe sag limit | Split span with a short web, shorten bridge orientation, or add support. |
+| `unanchored_bridge` | Bridge endpoint terminates in open air | Extend bridge anchor land onto prior-layer walls or redesign the ceiling closure. |
+| `bridge_low_fan` | Bridge length `≥5 mm` with average part fan `<60%` | Raise bridge fan speed (`≥80–100%`) so spans freeze before sagging. |
+| `single_perimeter_layers` | Layer(s) drop to outer wall with zero inner wall | Check `fit.py wall-gauges`; test `wall_generator=arachne` first or size rigid ribs to `≥2` packed lines. |
+| `missing_cad_feature_or_size_loss` | Sliced bounds drop thin CAD features vs. `--cad-size` | Compare `wall_generator=arachne` on the same plate or widen non-flexure ribs to a packed multiple. |
+| `trapped_supports` | Enclosed support structure capped top and bottom | Re-orient, vault/chamfer the cavity to self-support, or open an extraction channel. |
+| `first_transition_undercut` | Layer 1→2 outer-wall bead overlap `<0.05 mm` over `≥3 mm` | Reduce elephant-foot compensation (e.g., `0.05 mm`), soften the bottom chamfer, or use finer local L2 height (`0.12 mm`). |
+| `narrow_first_layer_contact` | Tiny 1–2 line contact islands (`adhesion.first_layer_islands`) | Test `wall_generator=arachne`, add an outer brim/mouse-ears, or widen rigid (non-flexure) contact feet. |
+| `compare_arachne` | Classic generator lost inner walls or thin features | Run a matched single-variable `wall_generator=arachne` trial on the same plate; never auto-widen flexures (`t³`). |
+| `crossing_infill_high_speed` | `grid`/`triangles`/`cubic`/`tri-hexagon`/`stars` at `>150 mm/s` or `>16 mm³/s` | Switch to non-crossing `gyroid` or derate with `reliable.py patch` (`≤120 mm/s`, `≤14 mm³/s`). |
+| `thermal_layer_too_fast` | Non-terminal layer time `<6.0 s` (heat slump on tips/towers) | Raise minimum layer time, slow upper-tower speed, or print two copies/a cooling tower together. |
+| `cold_weld_risk` | Layer time `>55.0 s` while average part fan `≥80%` | Lower part cooling fan on large slow layers to preserve interlayer weld strength. |
+| `slow_layer_overcooling` | `≥5` slow precision layers (`<35 mm/s`) at `≥95%` part fan | Reduce fan percentage on slow precision layers so beads bond instead of freezing brittle. |
+| `stability_tip_risk` | 3D extrusion COM sits outside (`<-1 mm`, fail) or near (`<2 mm`, warn) Layer-0 convex hull | Re-orient for a wider base, add a brim/support buttress, or split tall overhanging geometry. |
+| `aligned_vertical_seam` | Stacked outer-wall Z-seam column along one vertical line | Switch seam placement (`aligned` → `random`/`nearest`/painted non-critical edge) away from tension zones. |
 
 ## Gate 2. Matched structural verification
 
@@ -46,7 +70,7 @@ Choose pitches based on feature thickness. For small parts go finer. Use separat
     cc -O3 -dynamiclib -I/opt/homebrew/include "$G/fast.c" -L/opt/homebrew/lib -lcholmod -o "$PWD/fast.dylib"
     export PRINT_CHOLMOD="$PWD/fast.dylib"
 
-Without that variable the solver uses SciPy sparse LU. Check available memory before large runs. Read report.json even on failure. Require absolute mapped volume error ≤5% at both pitches, residual below 1e-5 and no reversal of the displacement ranking between coarse nominal, fine nominal and fine lower moduli. Check stress rankings and application limits separately. Ties and large pitch sensitivity remain inconclusive. Compare opening, shear and von Mises percentiles and peaks. Inspect the material card and its conditioning mismatches. This is a comparative elastic model, with no weld strength, fatigue or creep prediction.
+Without that variable the solver uses SciPy sparse LU. Check available memory before large runs. Read report.json even on failure. Require absolute mapped volume error ≤5% at both pitches, residual below 1e-5 and no reversal of the displacement ranking between coarse nominal, fine nominal and fine lower moduli. Check stress rankings, per-case `bead_alignment` (`aligned_pct` along continuous beads vs. `cross_bead_pct` and `z_opening_pct` across the top 10% von Mises voxels; investigate orientation or infill angle whenever `weak_alignment` is true), and application limits separately. Ties and large pitch sensitivity remain inconclusive. Compare opening, shear and von Mises percentiles and peaks. Inspect the material card and its conditioning mismatches. This is a comparative elastic model, with no weld strength, fatigue or creep prediction.
 
 ## Gate 3. Complete plate and handoff
 

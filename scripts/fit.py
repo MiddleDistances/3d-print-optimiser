@@ -18,6 +18,18 @@ import history as history_mod
 
 HERE = Path(__file__).resolve().parent
 DATA_PATH = HERE.parent / "references/fit-allowances.json"
+INTERNAL_HOLE_KINDS = frozenset(
+    {"bearing", "fastener", "screw", "insert", "heat_set_insert", "bore", "hole"}
+)
+
+
+def polyhole_diameter(target_mm: float, segments: int) -> float:
+    """Nophead polyhole scaling so an N-gon inscribed circle clears target_mm."""
+    if isinstance(segments, bool) or not isinstance(segments, int) or segments < 3:
+        raise ValueError("segments must be an integer >= 3")
+    if not math.isfinite(target_mm) or target_mm <= 0.0:
+        raise ValueError("target_mm must be a positive finite number")
+    return target_mm / math.cos(math.pi / segments)
 
 
 def wall_gauges(profile: dict, max_lines: int = 6) -> dict:
@@ -98,6 +110,7 @@ def design_feature(
     history_path: Path | None = None,
     printer: str | None = None,
     filament: str | None = None,
+    segments: int | None = None,
 ) -> dict:
     """Compute recommended printed CAD dimension for a nominal hardware feature."""
     table = load_table()
@@ -257,7 +270,24 @@ def design_feature(
             hist = dict(hist, orientation_extra_mm=orient_extra)
         basis = "observed_history"
 
-    printed = round(nominal + allowance, 3)
+    pre_polyhole = round(nominal + allowance, 3)
+    printed = pre_polyhole
+    polyhole_info: dict = {}
+    if segments is not None:
+        scaled_raw = polyhole_diameter(nominal + allowance, segments)
+        if kind_low in INTERNAL_HOLE_KINDS:
+            printed = round(scaled_raw, 3)
+            polyhole_info = {
+                "polyhole_segments": segments,
+                "pre_polyhole_mm": pre_polyhole,
+                "polyhole_extra_mm": round(printed - pre_polyhole, 3),
+            }
+        else:
+            polyhole_info = {
+                "polyhole_segments": segments,
+                "pre_polyhole_mm": pre_polyhole,
+                "polyhole_extra_mm": 0.0,
+            }
     return {
         "kind": kind_low,
         "size": str(size),
@@ -272,6 +302,7 @@ def design_feature(
         "history_override": hist,
         "elephant_foot_chamfer_mm": mat["elephant_foot_chamfer_mm"],
         "recommended_profile": orient["recommended_profile"],
+        **polyhole_info,
         **extra_info,
     }
 
@@ -288,6 +319,7 @@ def check_fit(
     history_path: Path | None = None,
     printer: str | None = None,
     filament: str | None = None,
+    segments: int | None = None,
 ) -> dict:
     """Audit whether a CAD dimension includes an appropriate printed fit allowance."""
     rec = design_feature(
@@ -300,6 +332,7 @@ def check_fit(
         history_path=history_path,
         printer=printer,
         filament=filament,
+        segments=segments,
     )
     delta = round(float(cad_mm) - rec["printed_mm"], 3)
     is_external = rec["kind"] in ("shaft", "peg")
@@ -602,6 +635,12 @@ def main() -> int:
     p_des.add_argument("--history", type=Path, default=None)
     p_des.add_argument("--printer", default=None)
     p_des.add_argument("--filament", default=None)
+    p_des.add_argument(
+        "--segments",
+        type=int,
+        default=None,
+        help="Polygon facet count for Nophead polyhole correction (D / cos(pi / N))",
+    )
 
     p_chk = sub.add_parser("check", help="Check whether a CAD dimension has proper print allowance")
     p_chk.add_argument("cad_mm", type=float)
@@ -615,6 +654,12 @@ def main() -> int:
     p_chk.add_argument("--history", type=Path, default=None)
     p_chk.add_argument("--printer", default=None)
     p_chk.add_argument("--filament", default=None)
+    p_chk.add_argument(
+        "--segments",
+        type=int,
+        default=None,
+        help="Polygon facet count for Nophead polyhole correction (D / cos(pi / N))",
+    )
 
     p_cpn = sub.add_parser("coupon", help="Generate a fast printable stepped calibration STL")
     p_cpn.add_argument("out_stl", type=Path)
@@ -651,6 +696,7 @@ def main() -> int:
             history_path=args.history,
             printer=args.printer,
             filament=args.filament,
+            segments=args.segments,
         )
         print(json.dumps(res, indent=2))
         return 0
@@ -667,6 +713,7 @@ def main() -> int:
             history_path=args.history,
             printer=args.printer,
             filament=args.filament,
+            segments=args.segments,
         )
         print(json.dumps(res, indent=2))
         return 0 if res["ok"] else 1

@@ -6,6 +6,7 @@ from arcs import points
 import ctypes as ct
 import json
 import math
+import os
 import re
 import time
 import xml.etree.ElementTree as ET
@@ -18,8 +19,6 @@ from scipy.ndimage import label
 from scipy.sparse import coo_matrix
 
 HERE = Path(__file__).resolve().parent
-import os
-
 PLA_CARD = HERE.parents[1] / "references/pla-basic.json"
 DEFAULT_ORIGIN = np.zeros(3)
 _NUM_RE = re.compile(r"([XYZE])([-0-9.]+)")
@@ -477,6 +476,12 @@ def _solve_generic_loads(vox: dict, constants: list[float], loads_cfg: dict) -> 
     lu = CholmodFactor(K[free][:, free])
     B_c = _c3d8_B(0.0, 0.0, 0.0, h)
     S_unit = np.einsum("kij,jl->kil", D_bins, B_c)
+    bead_ang = np.deg2rad(15.0 * theta)
+    cos_b = np.cos(bead_ang)
+    sin_b = np.sin(bead_ang)
+    cos2_b = cos_b * cos_b
+    sin2_b = sin_b * sin_b
+    sc2_b = 2.0 * sin_b * cos_b
 
     def eval_case(f_vec: np.ndarray) -> dict:
         f_flat = f_vec.ravel()
@@ -496,6 +501,31 @@ def _solve_generic_loads(vox: dict, constants: list[float], loads_cfg: dict) -> 
         opening = np.maximum(sz, 0.0)
         inter_shear = np.hypot(txz, tyz)
 
+        # Bead-orientation vs. stress alignment across top 10% (p90+) von Mises voxels
+        sig_par = sx * cos2_b + sy * sin2_b + txy * sc2_b
+        sig_perp = sx * sin2_b + sy * cos2_b - txy * sc2_b
+        p90_thresh = float(np.percentile(vm, 90.0))
+        top_mask = vm >= p90_thresh
+        peak_voxels = int(top_mask.sum())
+        par_mag = np.abs(sig_par[top_mask])
+        perp_mag = np.abs(sig_perp[top_mask])
+        z_open = np.maximum(sz[top_mask], 0.0)
+        is_z = (z_open > par_mag) & (z_open > perp_mag)
+        is_perp = (~is_z) & (perp_mag > par_mag)
+        is_par = (~is_z) & (~is_perp)
+        aligned_pct = round(100.0 * float(is_par.sum()) / peak_voxels, 1)
+        cross_bead_pct = round(100.0 * float(is_perp.sum()) / peak_voxels, 1)
+        z_opening_pct = round(100.0 * float(is_z.sum()) / peak_voxels, 1)
+        bead_alignment = {
+            "peak_voxels": peak_voxels,
+            "aligned_pct": aligned_pct,
+            "cross_bead_pct": cross_bead_pct,
+            "z_opening_pct": z_opening_pct,
+            "weak_alignment": bool(
+                aligned_pct < 50.0 and (cross_bead_pct + z_opening_pct) > 50.0
+            ),
+        }
+
         def wp99(arr: np.ndarray) -> float:
             idx = arr.argsort()
             cw = fill[idx].cumsum()
@@ -510,6 +540,7 @@ def _solve_generic_loads(vox: dict, constants: list[float], loads_cfg: dict) -> 
             "opening_peak_MPa": round(float(opening.max()), 3),
             "shear_p99_MPa": round(wp99(inter_shear), 3),
             "residual": rel_err,
+            "bead_alignment": bead_alignment,
         }
 
     try:

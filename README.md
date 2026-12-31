@@ -43,10 +43,10 @@ Start wherever your job sits—from a 30-second pre-print sanity check to a mult
   $3d-print-optimiser
   Inspect bracket.stl for mesh issues and rank the best print orientations to minimize overhangs and avoid layer-line tension along the Z axis. Export the winning oriented STL seated at Z=0.
   ```
-* **Pre-print G-code safety audit** (`scripts/gates/bambu.py --cache .slice-cache --gcode-stats --printability`)
+* **Pre-print G-code safety audit & offline 3D defect viewer** (`scripts/gates/bambu.py --cache .slice-cache --gcode-stats --printability --printability-preview defects.html`)
   ```text
   $3d-print-optimiser
-  Slice my plate.3mf as-is with my saved Bambu settings and audit the G-code for unsupported roofs, unanchored bridges, single-perimeter walls, trapped supports, aligned seams, or narrow bed contact.
+  Slice my plate.3mf as-is with my saved Bambu settings, audit the G-code for roofs, bridges, thermal layer times, COM tip-over stability, bridge/slow-layer fan cooling, thin walls, trapped supports, aligned seams, or narrow contact, and export an offline 3D defects.html viewer.
   ```
 * **Make a locked shape print faster or cheaper** (`scripts/gates/bambu.py --set/--object`; run `defaults.py --stl` first for a bare STL; `scripts/recipe.py` is limited to legacy layer/loops/infill sweeps)
   ```text
@@ -135,8 +135,8 @@ Start wherever your job sits—from a 30-second pre-print sanity check to a mult
 | Gate | What the skill checks |
 |---|---|
 | 0 · Fit & Assembly | Mesh integrity, nominal-vs-printed fit allowances, printable calibration coupons, protected interfaces, swept insertion paths and tool access |
-| 1 · Slice & Printability | Native Bambu Studio CLI slice, actual extrusion paths, unsupported roofs, bridges, thin walls, trapped supports, aligned seams, first-layer contact and coarse structural response |
-| 2 · Challenge FEA | Finer orthotropic C3D8 bead grid, lower material moduli, mapped volume error and ranking stability |
+| 1 · Slice & Printability | Native Bambu Studio CLI slice, actual extrusion paths, roofs, bridges, thermal layer times, COM tip-over stability, fan checks, thin walls, trapped supports, seams, offline 3D defect viewer and coarse structural response |
+| 2 · Challenge FEA | Finer orthotropic C3D8 bead grid, lower material moduli, `bead_alignment` (peak stress along beads vs. across/Z-layer), mapped volume error and ranking stability |
 | 3 · Verify Plate | Complete plate (including multicolour/purge), support overrides, XY overlap, repeated estimates, empirical history deltas and SHA-256 project identity |
 
 A missing override once made Studio drop **18.18 g of supports** on reopening a project. The automated Gate 3 check catches that metadata failure. Confirm the final GUI preview before printing.
@@ -153,19 +153,20 @@ Before creating a control 3MF from a bare STL, `scripts/orient.py` checks mesh m
 
 ![Six automated Gate 1 G-code printability checks: unsupported roof spans, unanchored bridges, single-perimeter walls, trapped supports, aligned vertical seams, and narrow first-layer contact islands](media/printability-checks.png)
 
-`scripts/gates/printability.py` runs purely on the Python standard library inside Gate 1 (`bambu.py --gcode-stats --printability`). Rather than trusting a clean slicer exit code, it inspects the actual extruded moves for:
+`scripts/gates/printability.py` runs purely on the Python standard library inside Gate 1 (`bambu.py --gcode-stats --printability`). Pass `--preview defects.html` (or `bambu.py --printability-preview defects.html`) to export a self-contained, zero-CDN HTML5 3D viewer showing role-coloured toolpaths, a layer slider, and clickable `location_xyz` defect pins. Rather than trusting a clean slicer exit code, it inspects the actual extruded moves for (see the [Gate 1 error-code remediation table](references/four-gates.md#gate-1-error-code-remediation)):
 
 * **Unsupported roofs & overhangs** — catches long unbacked ceiling spans (such as lightning infill roofs) separately from intentional bridges.
-* **Bridge spans & anchorage** — verifies both ends of every bridge land on previous-layer support.
+* **Bridge spans, anchorage & cooling** — verifies both ends of every bridge land on previous-layer support and flags low part-fan cooling on bridges (`bridge_low_fan`) or overcooled slow layers (`slow_layer_overcooling`).
+* **Thermal layer times & COM tip-over stability** — flags `<6 s` heat-slump layers (`thermal_layer_too_fast`), `>55 s` high-fan cold-weld layers (`cold_weld_risk`), and tall parts whose 3D extrusion center of mass overhangs the Layer-0 convex hull (`stability_tip_risk`).
 * **Single-perimeter walls & CAD loss** — flags layers reduced to a single outer wall, compares sliced extents against CAD bounds, and suggests a controlled Classic vs. Arachne comparison when thin features drop out.
 * **Trapped supports** — distinguishes enclosed supports capped top and bottom (impossible to extract) from open-top cavities.
-* **Aligned vertical seams & narrow bed contact** — detects stacked outer-wall Z-seams and narrow 1–2 line first-layer contact islands (`adhesion.first_layer_islands`).
+* **Aligned vertical seams, L1→L2 undercuts & narrow bed contact** — detects stacked outer-wall Z-seams, Layer 1→2 elephant-foot undercuts (`first_transition_undercut`), and narrow 1–2 line first-layer contact islands (`adhesion.first_layer_islands`).
 
 ## Separate nominal hardware from printed allowances
 
 ![Technical cross-section comparing a nominal 22.00 mm 608 bearing against a 22.16 mm printed PLA snug bore with elephant-foot chamfer and horizontal teardrop profile, paired with a five-step watertight fit calibration coupon](media/fit-and-coupons.png)
 
-A 22.00 mm bearing bore passes nominal CAD interference checks and still refuses to assemble off the build plate. `scripts/fit.py` keeps nominal hardware separate from printed CAD allowances across bearings (`608`, `688`, `6700`, `MR105`…), `M2`–`M6` fasteners, heat-set inserts, and generic bores/shafts—accounting for material shrinkage, XY vs. horizontal Z-sag orientation, elephant-foot chamfers, and exact rounded-bead wall gauges (`fit.py wall-gauges`).
+A 22.00 mm bearing bore passes nominal CAD interference checks and still refuses to assemble off the build plate. `scripts/fit.py` keeps nominal hardware separate from printed CAD allowances across bearings (`608`, `688`, `6700`, `MR105`…), `M2`–`M6` fasteners, heat-set inserts, and generic bores/shafts—accounting for material shrinkage, XY vs. horizontal Z-sag orientation, Nophead polyhole scaling (`--segments N`, `D / cos(π / N)`) for faceted CAD/STL holes, elephant-foot chamfers, and exact rounded-bead wall gauges (`fit.py wall-gauges`).
 
 * **Audit CAD before slicing:** `fit.py check 22.0 bearing 608 --fit snug` flags `fail_nominal_equals_cad` immediately.
 * **Print a 15-minute gauge:** `fit.py coupon fit-608.stl --nominal 22.0 --kind bore` generates a watertight, manifold 5-step binary STL + `.coupon.json` manifest with zero CAD dependencies.

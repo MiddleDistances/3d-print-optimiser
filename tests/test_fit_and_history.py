@@ -265,6 +265,64 @@ class FitAndHistoryTests(unittest.TestCase):
         payload = json.loads(proc.stdout)
         self.assertAlmostEqual(payload["printed_mm"], 22.24, places=3)
 
+    def test_nophead_polyhole_correction(self):
+        import json
+        import math
+        import subprocess
+
+        # Direct helper math: D / cos(pi / N)
+        self.assertAlmostEqual(
+            fit.polyhole_diameter(10.0, 8), 10.0 / math.cos(math.pi / 8), places=6
+        )
+        with self.assertRaises(ValueError):
+            fit.polyhole_diameter(10.0, 2)
+
+        # design_feature without segments keeps original keys (backwards-compatible)
+        base = fit.design_feature("bearing", "608", fit="snug", material="PLA")
+        self.assertNotIn("polyhole_segments", base)
+        self.assertAlmostEqual(base["printed_mm"], 22.16, places=3)
+
+        # With segments=16, internal hole is scaled up by 1 / cos(pi / 16)
+        poly = fit.design_feature("bearing", "608", fit="snug", material="PLA", segments=16)
+        expected = round(22.16 / math.cos(math.pi / 16), 3)
+        self.assertEqual(poly["polyhole_segments"], 16)
+        self.assertAlmostEqual(poly["pre_polyhole_mm"], 22.16, places=3)
+        self.assertAlmostEqual(poly["printed_mm"], expected, places=3)
+        self.assertGreater(poly["polyhole_extra_mm"], 0.4)
+
+        # External shaft is NOT enlarged by polyhole correction
+        shaft_poly = fit.design_feature("shaft", 8.0, fit="snug", segments=12)
+        self.assertAlmostEqual(shaft_poly["printed_mm"], 7.85, places=3)
+        self.assertEqual(shaft_poly["polyhole_extra_mm"], 0.0)
+
+        # check_fit respects --segments
+        chk_pass = fit.check_fit(expected, "bearing", "608", fit="snug", segments=16)
+        self.assertTrue(chk_pass["ok"])
+        chk_tight = fit.check_fit(22.16, "bearing", "608", fit="snug", segments=16)
+        self.assertFalse(chk_tight["ok"])
+        self.assertEqual(chk_tight["status"], "tight_risk")
+
+        # CLI --segments works on design and check
+        fit_script = Path(__file__).resolve().parents[1] / "scripts/fit.py"
+        p_des = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(fit_script),
+                "design",
+                "bearing",
+                "608",
+                "--fit",
+                "snug",
+                "--segments",
+                "16",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertAlmostEqual(json.loads(p_des.stdout)["printed_mm"], expected, places=3)
+
 
 if __name__ == "__main__":
     unittest.main()

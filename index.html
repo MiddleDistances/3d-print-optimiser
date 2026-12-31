@@ -1324,7 +1324,7 @@
           </table>
           <div class="basis-box">
             <strong>Coupon basis (ISO 527 dense printed):</strong> 100% fill · 220 °C nozzle · 35 °C bed · 200 mm/s · dried/annealed 55 °C × 8 h · density <strong>1.24 g/cm³</strong>.<br>
-            <strong>Gate 2 challenge:</strong> every finalist is re-solved on a finer bead grid and checked against <code>lower_moduli</code> (2360 / 1890 MPa) for rank stability.
+            <strong>Gate 2 challenge &amp; alignment:</strong> every finalist is re-solved on a finer bead grid against <code>lower_moduli</code> (2360 / 1890 MPa) and reports <code>bead_alignment</code> (% of peak-stressed voxels aligned along continuous beads vs. cross-bead / Z-layer opening).
           </div>
         </div>
 
@@ -1355,6 +1355,7 @@
             <li class="src-item">
               <div class="src-tag">Repository Data, Solver &amp; Trial Evidence</div>
               <div class="chip-links">
+                <a class="chip-link" href="https://github.com/MiddleDistances/3d-print-optimiser/blob/main/references/four-gates.md" target="_blank" rel="noopener">Gate 1 Fix Playbook ↗</a>
                 <a class="chip-link" href="https://github.com/MiddleDistances/3d-print-optimiser/blob/main/references/pla-basic.json" target="_blank" rel="noopener">pla-basic.json ↗</a>
                 <a class="chip-link" href="https://github.com/MiddleDistances/3d-print-optimiser/blob/main/references/print-paths.md" target="_blank" rel="noopener">print-paths.md ↗</a>
                 <a class="chip-link" href="https://github.com/MiddleDistances/3d-print-optimiser/blob/main/scripts/gates/beads.py" target="_blank" rel="noopener">gates/beads.py ↗</a>
@@ -1415,25 +1416,25 @@ Inspect bracket.stl for mesh issues and rank the best print orientations to mini
         <div class="prompt-card">
           <div class="prompt-top">
             <div>
-              <div class="prompt-title">Pre-print G-code safety audit</div>
-              <div class="prompt-tool">scripts/gates/bambu.py --gcode-stats --printability</div>
+              <div class="prompt-title">Pre-print G-code audit &amp; offline 3D defect viewer</div>
+              <div class="prompt-tool">bambu.py --printability · printability.py --preview defects.html</div>
             </div>
             <button class="copy-btn" type="button">Copy</button>
           </div>
           <pre class="code">$3d-print-optimiser
-Slice my plate.3mf as-is with my saved Bambu settings and audit the G-code for unsupported roofs, unanchored bridges, single-perimeter walls, trapped supports, aligned seams, or narrow bed contact.</pre>
+Slice my plate.3mf as-is and audit the G-code for unsupported roofs, unanchored bridges, thin walls, trapped supports, thermal layer slump, COM tip-over risk, and fan hazards. Export an offline 3D viewer with --preview defects.html.</pre>
         </div>
 
         <div class="prompt-card">
           <div class="prompt-top">
             <div>
-              <div class="prompt-title">Check bearing/screw fit &amp; build a 15-min coupon</div>
-              <div class="prompt-tool">scripts/fit.py check / coupon</div>
+              <div class="prompt-title">Check fit, Nophead polyholes &amp; 15-min coupon</div>
+              <div class="prompt-tool">scripts/fit.py check --segments 32 / coupon</div>
             </div>
             <button class="copy-btn" type="button">Copy</button>
           </div>
           <pre class="code">$3d-print-optimiser
-Check whether my 22.0 mm bore for a 608 bearing and 3.0 mm M3 screw holes have the right PLA printed allowances on a 0.4 mm nozzle, and generate a stepped fit-test coupon STL I can print first.</pre>
+Check whether my 22.0 mm 608 bearing bore and 3.0 mm M3 holes (32-segment STL polyholes, --segments 32) have the right PLA printed allowances on a 0.4 mm nozzle, and generate a stepped fit-test coupon STL.</pre>
         </div>
 
         <div class="prompt-card">

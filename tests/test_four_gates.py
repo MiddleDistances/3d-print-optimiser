@@ -562,3 +562,79 @@ class Gates(unittest.TestCase):
             text=True,
         )
         self.assertEqual(r_ok.returncode, 0)
+
+    def test_beads_stress_alignment_diagnostic(self):
+        import numpy as np
+        import beads
+
+        # Build a clean 5x2x2 voxel bar along X (50 x 20 x 20 mm, h=10 mm)
+        # Fixed at x=0, pulled in +X at x=50 -> uniaxial sigma_x tension!
+        nx, ny, nz, h = 5, 2, 2, 10.0
+        coords = np.array(
+            [
+                [ix * h, iy * h, iz * h]
+                for ix in range(nx + 1)
+                for iy in range(ny + 1)
+                for iz in range(nz + 1)
+            ],
+            dtype=float,
+        )
+
+        def nid(ix, iy, iz):
+            return ix * (ny + 1) * (nz + 1) + iy * (nz + 1) + iz
+
+        elems = []
+        for ix in range(nx):
+            for iy in range(ny):
+                for iz in range(nz):
+                    elems.append(
+                        [
+                            nid(ix, iy, iz),
+                            nid(ix + 1, iy, iz),
+                            nid(ix + 1, iy + 1, iz),
+                            nid(ix, iy + 1, iz),
+                            nid(ix, iy, iz + 1),
+                            nid(ix + 1, iy, iz + 1),
+                            nid(ix + 1, iy + 1, iz + 1),
+                            nid(ix, iy + 1, iz + 1),
+                        ]
+                    )
+        elems_arr = np.asarray(elems, dtype=int)
+        card = json.loads(beads.PLA_CARD.read_text())["cases"]["nominal"]
+        loads_cfg = {
+            "fixed": [[-1, -1, -1, 1, 21, 21]],
+            "pads": [[49, -1, -1, 51, 21, 21]],
+            "loads_N": {"pull_x": [100.0, 0.0, 0.0]},
+        }
+
+        # Case 1: beads aligned along X (theta = 0 -> 0 deg) -> aligned_pct ~ 100%, weak_alignment=False
+        vox_x = {
+            "nodes": coords,
+            "elems": elems_arr,
+            "fill": np.ones(len(elems_arr)),
+            "theta": np.zeros(len(elems_arr), dtype=int),
+            "pitch": h,
+        }
+        res_x = beads._solve_generic_loads(vox_x, card, loads_cfg)
+        ba_x = res_x["pull_x"]["bead_alignment"]
+        self.assertGreater(ba_x["peak_voxels"], 0)
+        self.assertGreaterEqual(ba_x["aligned_pct"], 90.0)
+        self.assertFalse(ba_x["weak_alignment"])
+
+        # Case 2: beads aligned along Y (theta = 6 -> 90 deg) under X tension -> cross_bead_pct ~ 100%, weak_alignment=True
+        vox_y = dict(vox_x, theta=np.full(len(elems_arr), 6, dtype=int))
+        res_y = beads._solve_generic_loads(vox_y, card, loads_cfg)
+        ba_y = res_y["pull_x"]["bead_alignment"]
+        self.assertGreaterEqual(ba_y["cross_bead_pct"], 90.0)
+        self.assertTrue(ba_y["weak_alignment"])
+
+        # Case 3: Z-opening pull on a vertical stub fixed at z=0, pulled +Z at z=20 -> z_opening_pct dominant, weak_alignment=True
+        loads_z = {
+            "fixed": [[-1, -1, -1, 51, 21, 1]],
+            "pads": [[-1, -1, 19, 51, 21, 21]],
+            "loads_N": {"pull_z": [0.0, 0.0, 100.0]},
+        }
+        res_z = beads._solve_generic_loads(vox_x, card, loads_z)
+        ba_z = res_z["pull_z"]["bead_alignment"]
+        self.assertGreaterEqual(ba_z["z_opening_pct"], 90.0)
+        self.assertTrue(ba_z["weak_alignment"])

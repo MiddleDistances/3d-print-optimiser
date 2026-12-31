@@ -6,18 +6,19 @@ Baseline allowances live in `references/fit-allowances.json` for a 0.4 mm nozzle
 
 ## Commands
 
-Recommend a printed dimension (checking `print-history.jsonl` for observed overrides when supplied):
+Recommend a printed dimension (checking `print-history.jsonl` for observed overrides when supplied; add `--segments N` for polygonalized CAD/STL circles to apply Nophead polyhole correction `D / cos(π / N)`):
 
 ```sh
 python3 -B "$S/fit.py" design bearing 608 --fit snug --orientation vertical --material PLA --history print-history.jsonl
-python3 -B "$S/fit.py" design fastener M3 --fit clearance
+python3 -B "$S/fit.py" design fastener M3 --fit clearance --segments 16
 python3 -B "$S/fit.py" design insert M3
 ```
 
-Audit an existing CAD dimension before slicing (flags `fail_nominal_equals_cad` when printed allowance was forgotten):
+Audit an existing CAD dimension before slicing (flags `fail_nominal_equals_cad` when printed allowance was forgotten; pass `--segments N` if your mesh uses coarse faceted holes):
 
 ```sh
 python3 -B "$S/fit.py" check 22.0 bearing 608 --fit snug
+python3 -B "$S/fit.py" check 3.4 fastener M3 --fit clearance --segments 16
 ```
 
 Generate a 15-minute watertight stepped fit coupon (pure stdlib binary STL + `.coupon.json` step map) when switching filament, nozzle, or critical bearing fit:
@@ -39,4 +40,5 @@ python3 -B "$S/history.py" append print-history.jsonl \
 
 - Add the recommended elephant-foot chamfer (0.4 mm PLA) on bed-contacting bore rims and mating edges.
 - Prefer teardrop (45° roof) or flat-top profiles for horizontal bores when orientation cannot change.
+- For faceted STL/OpenSCAD holes, pass `--segments N` to `fit.py design`/`check` so the chordal inward shrink of an `N`-sided polygon is compensated via Nophead's polyhole formula `D_poly = D_printed / cos(π / N)` (reported with `pre_polyhole_mm` and `polyhole_extra_mm`).
 - Never rely solely on a plastic press fit to retain a loaded bearing in PLA; include an axial shoulder, flange, or mechanical retainer.

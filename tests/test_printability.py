@@ -368,6 +368,149 @@ class PrintabilityTests(unittest.TestCase):
             "crossing_infill_high_speed", {f["code"] for f in derated_grid["flags"]}
         )
 
+    def test_thermal_fast_and_cold_weld_checks(self):
+        # 4 layers: L0 + L1 + L2 + L3; L1 & L2 are tiny fast tips (20 mm at 60 mm/s = 0.33 s < 6 s)
+        fast_lines = ["M106 S255"]
+        for i in range(1, 5):
+            z = i * 0.20
+            fast_lines += [
+                "; CHANGE_LAYER",
+                f"; Z_HEIGHT:{z:.2f}",
+                "; LAYER_HEIGHT:0.20",
+                "; FEATURE: Outer wall",
+                "G0 X10.00 Y10.00 F6000",
+                "G1 X15.00 Y10.00 E0.2 F3600",
+                "G1 X15.00 Y15.00 E0.2 F3600",
+                "G1 X10.00 Y15.00 E0.2 F3600",
+                "G1 X10.00 Y10.00 E0.2 F3600",
+            ]
+        rep_fast = printability.analyze_gcode(
+            _write_gcode(self.root / "fast_tip.gcode", fast_lines)
+        )
+        self.assertEqual(rep_fast["thermal"]["fast_layers"], [1, 2])
+        self.assertLess(rep_fast["thermal"]["min_layer_time_s"], 6.0)
+        fast_flags = [f for f in rep_fast["flags"] if f["code"] == "thermal_layer_too_fast"]
+        self.assertEqual(len(fast_flags), 1)
+        self.assertIsNotNone(fast_flags[0]["location_xyz"])
+
+        # Slow large layer (>55 s) at 100% fan -> cold_weld_risk
+        # 4000 mm at 50 mm/s = 80 s (>55 s) with M106 S255 (100% fan)
+        cold_lines = ["M106 S255", "M106 P2 S0"]  # aux fan P2 must be ignored
+        for i in range(1, 3):
+            z = i * 0.20
+            cold_lines += [
+                "; CHANGE_LAYER",
+                f"; Z_HEIGHT:{z:.2f}",
+                "; LAYER_HEIGHT:0.20",
+                "; FEATURE: Outer wall",
+                "G0 X0.00 Y0.00 F6000",
+            ]
+            for row in range(20):
+                y = float(row)
+                cold_lines += [
+                    f"G1 X100.00 Y{y:.2f} E2.0 F3000",
+                    f"G1 X0.00 Y{y + 0.5:.2f} E2.0 F3000",
+                ]
+        rep_cold = printability.analyze_gcode(
+            _write_gcode(self.root / "cold_weld.gcode", cold_lines)
+        )
+        self.assertGreater(rep_cold["thermal"]["max_layer_time_s"], 55.0)
+        self.assertTrue(rep_cold["thermal"]["slow_high_fan_layers"])
+        cold_flags = [f for f in rep_cold["flags"] if f["code"] == "cold_weld_risk"]
+        self.assertEqual(len(cold_flags), 1)
+        self.assertIsNotNone(cold_flags[0]["location_xyz"])
+
+    def test_stability_com_tip_over_check(self):
+        # Tall leaning tower: Layer 0 base at X=0..10, Y=0..10; upper layers shift to X=15..25 up to Z=16 mm
+        lines = []
+        for idx in range(1, 81):
+            z = idx * 0.20
+            x0 = 0.0 if idx == 1 else (15.0 if idx > 10 else 0.0 + idx * 1.0)
+            lines += [
+                "; CHANGE_LAYER",
+                f"; Z_HEIGHT:{z:.2f}",
+                "; LAYER_HEIGHT:0.20",
+                "; FEATURE: Outer wall",
+                *_rect_loop(x0, 0.0, x0 + 10.0, 10.0),
+                "; FEATURE: Inner wall",
+                *_rect_loop(x0 + 0.5, 0.5, x0 + 9.5, 9.5),
+            ]
+        rep = printability.analyze_gcode(
+            _write_gcode(self.root / "leaning_tower.gcode", lines)
+        )
+        self.assertFalse(rep["ok"])
+        self.assertFalse(rep["stability"]["com_inside_hull"])
+        self.assertLess(rep["stability"]["com_margin_mm"], -1.0)
+        self.assertGreaterEqual(rep["stability"]["l0_hull_vertices"], 4)
+        tip = [f for f in rep["flags"] if f["code"] == "stability_tip_risk"]
+        self.assertEqual(len(tip), 1)
+        self.assertEqual(tip[0]["severity"], "fail")
+        self.assertEqual(tip[0]["location_xyz"], rep["stability"]["com_xyz_mm"])
+
+    def test_fan_bridge_low_and_slow_layer_overcooling_and_preview_html(self):
+        import json
+        import subprocess
+
+        # 6 slow layers (<35 mm/s -> F1500 = 25 mm/s) at 100% fan + a 12 mm bridge at 30% fan (M106 S76)
+        lines = ["M106 S255", "M106 P2 S0"]
+        for idx in range(1, 7):
+            z = idx * 0.20
+            lines += [
+                "; CHANGE_LAYER",
+                f"; Z_HEIGHT:{z:.2f}",
+                "; LAYER_HEIGHT:0.20",
+                "M106 S255",
+                "; FEATURE: Outer wall",
+                "G0 X0.00 Y0.00 F6000",
+                "G1 X10.00 Y0.00 E1.0 F1500",
+                "G1 X10.00 Y10.00 E1.0 F1500",
+                "G1 X0.00 Y10.00 E1.0 F1500",
+                "G1 X0.00 Y0.00 E1.0 F1500",
+                "; FEATURE: Inner wall",
+                "G0 X0.50 Y0.50 F6000",
+                "G1 X9.50 Y0.50 E1.0 F1500",
+                "G1 X9.50 Y9.50 E1.0 F1500",
+                "G1 X0.50 Y9.50 E1.0 F1500",
+                "G1 X0.50 Y0.50 E1.0 F1500",
+            ]
+            if idx == 3:
+                lines += [
+                    "M106 S76",
+                    "; FEATURE: Bridge",
+                    "G0 X0.50 Y5.00 F6000",
+                    "G1 X12.50 Y5.00 E1.0 F1800",
+                ]
+        gpath = _write_gcode(self.root / "fan_checks.gcode", lines)
+        rep = printability.analyze_gcode(gpath)
+        self.assertTrue(rep["fan"]["fan_commands_seen"])
+        self.assertLess(rep["fan"]["bridge_fan_pct"], 60.0)
+        self.assertGreaterEqual(len(rep["fan"]["slow_overcooled_layers"]), 5)
+        codes = {f["code"] for f in rep["flags"]}
+        self.assertIn("bridge_low_fan", codes)
+        self.assertIn("slow_layer_overcooling", codes)
+        # Every flag carries standardized location_xyz key
+        for flag in rep["flags"]:
+            self.assertIn("location_xyz", flag)
+
+        # CLI --preview writes a self-contained zero-CDN HTML5 3D viewer
+        preview_out = self.root / "defects.html"
+        script = Path(__file__).resolve().parents[1] / "scripts/gates/printability.py"
+        proc = subprocess.run(
+            [sys.executable, "-B", str(script), str(gpath), "--preview", str(preview_out)],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        cli_rep = json.loads(proc.stdout)
+        self.assertEqual(cli_rep["preview_html"], str(preview_out))
+        self.assertTrue(preview_out.is_file())
+        html_text = preview_out.read_text(encoding="utf-8")
+        self.assertIn("<canvas", html_text)
+        self.assertIn("#0b141a", html_text)
+        self.assertIn("bridge_low_fan", html_text)
+        self.assertNotIn("https://", html_text)
+        self.assertNotIn("http://", html_text)
+
 
 if __name__ == "__main__":
     unittest.main()

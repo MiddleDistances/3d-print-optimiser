@@ -774,6 +774,7 @@ def verify(
     include_printability: bool = False,
     history_summary: dict | None = None,
     reliability_audit: dict | None = None,
+    printability_preview: Path | None = None,
 ) -> dict:
     version, expected, objects, filament_meta = project
     r = json.loads((folder / "slice.json").read_text())
@@ -893,10 +894,15 @@ def verify(
     )
     if include_gcode_stats:
         out["gcode_stats"] = parse_gcode_stats(gcode, filament_meta)
-    if include_printability:
+    if include_printability or printability_preview is not None:
         out["printability"] = printability.analyze_gcode(
             gcode, line_width_mm=filament_meta["line_width"]
         )
+        if printability_preview is not None:
+            preview_path = printability.write_preview_html(
+                gcode, out["printability"], printability_preview
+            )
+            out["printability_preview"] = str(preview_path)
     if history_summary is not None:
         scripts_root = str(Path(__file__).resolve().parents[1])
         if scripts_root not in sys.path:
@@ -920,6 +926,7 @@ def _slice_once(
     include_printability: bool = False,
     history_summary: dict | None = None,
     reliability_audit: dict | None = None,
+    printability_preview: Path | None = None,
 ) -> dict:
     sha = digest(path)
     project = inspect_project(path)
@@ -939,6 +946,7 @@ def _slice_once(
                 include_printability,
                 history_summary,
                 reliability_audit,
+                printability_preview,
             ),
             cached=True,
             evidence=str(dest),
@@ -958,6 +966,7 @@ def _slice_once(
                 include_printability,
                 history_summary,
                 reliability_audit,
+                printability_preview,
             )
             try:
                 stage.rename(dest)
@@ -973,6 +982,7 @@ def _slice_once(
                             include_printability,
                             history_summary,
                             reliability_audit,
+                            printability_preview,
                         ),
                         cached=True,
                         evidence=str(dest),
@@ -993,6 +1003,7 @@ def _slice_once(
         include_printability,
         history_summary,
         reliability_audit,
+        printability_preview,
     )
     return dict(row, cached=False, evidence=str(run_dir))
 
@@ -1010,6 +1021,7 @@ def evaluate(
     include_printability: bool = False,
     history_path: Path | None = None,
     reliability_mode: str | None = None,
+    printability_preview: Path | None = None,
 ) -> dict:
     if export_patched is not None and export_patched.exists():
         raise FileExistsError(
@@ -1072,6 +1084,7 @@ def evaluate(
                 include_printability=include_printability,
                 history_summary=history_summary,
                 reliability_audit=rel_audit,
+                printability_preview=printability_preview,
             )
             if skip_ids:
                 row["skipped_identify_ids"] = skip_ids
@@ -1087,8 +1100,9 @@ def evaluate(
                 include_printability=include_printability,
                 history_summary=history_summary,
                 reliability_audit=rel_audit,
+                printability_preview=printability_preview if idx == 0 else None,
             )
-            for _ in range(repeats)
+            for idx in range(repeats)
         ]
         secs = [r["seconds"] for r in runs]
         gms = [r["grams"] for r in runs]
@@ -1106,6 +1120,8 @@ def evaluate(
         }
         if skip_ids:
             base["skipped_identify_ids"] = skip_ids
+        if printability_preview is not None:
+            base["printability_preview"] = str(printability_preview)
         return finish(base)
 
 
@@ -1161,6 +1177,12 @@ def main() -> int:
         help="Run Gate 1 G-code printability checks (unsupported spans, bridges, trapped supports, seams)",
     )
     parser.add_argument(
+        "--printability-preview",
+        type=Path,
+        default=None,
+        help="Write a zero-CDN HTML5 3D defect viewer (implies --printability; single input project only)",
+    )
+    parser.add_argument(
         "--history",
         type=Path,
         default=None,
@@ -1187,6 +1209,8 @@ def main() -> int:
 
     if args.export_patched is not None and len(args.projects) != 1:
         raise SystemExit("--export-patched requires a single input project")
+    if args.printability_preview is not None and len(args.projects) != 1:
+        raise SystemExit("--printability-preview requires a single input project")
     if args.export_patched is not None and args.export_patched.exists():
         raise SystemExit(
             f"--export-patched destination already exists: {args.export_patched}"
@@ -1227,9 +1251,11 @@ def main() -> int:
                 args.repeats,
                 args.gcode_stats,
                 args.export_patched,
-                include_printability=args.printability,
+                include_printability=args.printability
+                or args.printability_preview is not None,
                 history_path=args.history,
                 reliability_mode=reliability_mode,
+                printability_preview=args.printability_preview,
             )
         except Exception as exc:
             row = {"error": f"{type(exc).__name__} {exc}"}
