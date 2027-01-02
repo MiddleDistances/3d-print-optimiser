@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 648" width="1200" height="648" font-family="Arial, sans-serif"><title>Give the button room to move</title>
+<rect x="0" y="0" width="1200" height="648" rx="0" fill="#102438"/>
+<text x="40" y="50" font-size="19" font-weight="700" fill="#55e2c5">3D PRINT OPTIMISER    /    GEOMETRY REVIEW</text>
+<text x="40" y="106" font-size="42" font-weight="700" fill="#f7fafb">Give the button room to move</text>
+<rect x="40" y="140" width="550" height="411" rx="14" fill="#1b3850"/>
+<g transform="translate(40 140)">
+<text x="25" y="46" font-size="28" font-weight="700" fill="#ff826e">A    Square retaining lip</text>
+<rect x="368" y="119" width="130" height="195" rx="4" fill="#ad5176"/>
+<text x="386" y="265" font-size="23" font-weight="700" fill="#f7fafb">Magnet</text>
+<path d="M196 90H514V115H368V212H196Z" stroke="none" stroke-width="3" fill="#8daabc" stroke-dasharray="none"/>
+<path d="M368 119V212" stroke="#ffbe60" stroke-width="7" fill="none" stroke-dasharray="none"/>
+<rect x="38" y="184" width="221" height="100" rx="8" fill="#466f8c"/>
+<text x="60" y="244" font-size="22" font-weight="700" fill="#f7fafb">Steel button</text>
+<path d="M48 328V295M37 306L48 295L59 306" stroke="#f7fafb" stroke-width="3" fill="none" stroke-dasharray="none"/>
+<text x="72" y="322" font-size="19" font-weight="400" fill="#bdd0db">Vertical offset</text>
+<rect x="196" y="184" width="63" height="28" rx="0" fill="#ff826e"/>
+<path d="M225 198L145 132H30" stroke="#ff826e" stroke-width="2" fill="none" stroke-dasharray="none"/>
+<text x="30" y="121" font-size="20" font-weight="700" fill="#ff826e">Clash</text>
+<text x="25" y="369" font-size="23" font-weight="700" fill="#ff826e">The raised button overlaps the lip.</text>
+</g>
+<rect x="610" y="140" width="550" height="411" rx="14" fill="#1b3850"/>
+<g transform="translate(610 140)">
+<text x="25" y="46" font-size="28" font-weight="700" fill="#55e2c5">B    Bevelled retaining lip</text>
+<rect x="368" y="119" width="130" height="195" rx="4" fill="#ad5176"/>
+<text x="386" y="265" font-size="23" font-weight="700" fill="#f7fafb">Magnet</text>
+<path d="M196 90H514V115H368V212H316L196 92Z" stroke="none" stroke-width="3" fill="#8daabc" stroke-dasharray="none"/>
+<path d="M368 119V212" stroke="#ffbe60" stroke-width="7" fill="none" stroke-dasharray="none"/>
+<rect x="38" y="184" width="221" height="100" rx="8" fill="#466f8c"/>
+<text x="60" y="244" font-size="22" font-weight="700" fill="#f7fafb">Steel button</text>
+<path d="M48 328V295M37 306L48 295L59 306" stroke="#f7fafb" stroke-width="3" fill="none" stroke-dasharray="none"/>
+<text x="72" y="322" font-size="19" font-weight="400" fill="#bdd0db">Vertical offset</text>
+<path d="M196 92V212H316" stroke="#7394a9" stroke-width="2" fill="none" stroke-dasharray="6 5"/>
+<path d="M262 181L282 161" stroke="#55e2c5" stroke-width="4" fill="none" stroke-dasharray="none"/>
+<text x="25" y="121" font-size="20" font-weight="700" fill="#55e2c5">Clearance</text>
+<path d="M25 132H181L271 171" stroke="#55e2c5" stroke-width="2" fill="none" stroke-dasharray="none"/>
+<text x="25" y="369" font-size="23" font-weight="700" fill="#55e2c5">The gold face still holds the magnet.</text>
+</g>
+<text x="40" y="596" font-size="23" font-weight="400" fill="#f7fafb">Same button position in both sections. Test offsets in both directions and inspect the sliced lip.</text>
+<text x="40" y="629" font-size="19" font-weight="400" fill="#bdd0db">Concept section  /  Not to scale  /  No measured fit implied</text>
+</svg>

@@ -26,6 +26,22 @@ Show me what wins, where it might crack, and what you couldn't verify.
 
 The skill checks your local environment (`defaults.py --doctor`), reads your saved Bambu Studio settings (single-filament bare STLs, or single- and multi-filament P2S PLA Basic `.3mf` plates), slices with the installed Studio executable, audits the sliced G-code for printability hazards, and models how the deposited extrusion paths carry load. You can inspect the candidate 3MF before anything reaches a printer. The skill never sends a print.
 
+## Ask a team to improve the geometry
+
+![Three independent reviewers assess fit, retention and printability before a skeptic tests the shortlist](assets/geometry-team.svg)
+
+```text
+$3d-print-optimiser
+Run an independent agent swarm on this model. What small changes to the
+shape would improve fit, retention, assembly or reliability? Look for a
+part we can eliminate. Preserve the mating interfaces and use my current
+printer, nozzle and material. Have a skeptic try to break the best ideas.
+Show me where each change goes, what could get worse and how to test it.
+Rank the top three or fewer. Review only. Leave the model untouched.
+```
+
+The [geometry review guide](references/geometry-review.md) covers reviewer roles, examples and how to check a proposal against the original. If delegation is unavailable, one reviewer can use the same checklist and label it a single review.
+
 ## Prompts by task (simple → advanced)
 
 Start wherever your job sits—from a 30-second pre-print sanity check to a multi-part assembly redesign. Every prompt below maps directly to a built-in script in this skill (see the [full prompt playbook and subsystem map](PRFAQ.md#what-do-i-actually-ask-it)).

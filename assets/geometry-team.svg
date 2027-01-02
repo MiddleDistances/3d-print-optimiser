@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" width="1200" height="620" font-family="Arial, sans-serif"><title>One model, three independent reviews</title>
+<rect x="0" y="0" width="1200" height="620" rx="0" fill="#102438"/>
+<text x="40" y="50" font-size="19" font-weight="700" fill="#55e2c5">3D PRINT OPTIMISER    /    GEOMETRY REVIEW</text>
+<text x="40" y="106" font-size="42" font-weight="700" fill="#f7fafb">One model, three independent reviews</text>
+<rect x="40" y="145" width="360" height="270" rx="15" fill="#1b3850"/>
+<g transform="translate(220 214)">
+<rect x="-97" y="-43" width="194" height="86" rx="8" fill="#355972"/>
+<circle cx="-60" cy="-25" r="11" fill="#55e2c5"/>
+<circle cx="60" cy="-25" r="11" fill="#55e2c5"/>
+<circle cx="0" cy="25" r="11" fill="#55e2c5"/>
+<path d="M-60 -25H60L0 25Z" stroke="#55e2c5" stroke-width="2" fill="none" stroke-dasharray="5 5"/>
+<rect x="-74" y="10" width="22" height="22" rx="11" fill="#102438"/>
+<rect x="42" y="10" width="42" height="22" rx="11" fill="#102438"/>
+</g>
+<text x="62" y="310" font-size="27" font-weight="700" fill="#55e2c5">Fit and location</text>
+<text x="62" y="353" font-size="23" font-weight="400" fill="#f7fafb">Which surfaces set</text>
+<text x="62" y="383" font-size="23" font-weight="400" fill="#f7fafb">the final position?</text>
+<path d="M220 415v30H600v25" stroke="#65859b" stroke-width="3" fill="none" stroke-dasharray="none"/>
+<rect x="420" y="145" width="360" height="270" rx="15" fill="#1b3850"/>
+<g transform="translate(600 214)">
+<path d="M-95 -46H95V46H-95V20H-79V30H78V-30H-79V-20H-95Z" stroke="none" stroke-width="3" fill="#7293aa" stroke-dasharray="none"/>
+<rect x="-73" y="-24" width="145" height="48" rx="4" fill="#ffbe60"/>
+<path d="M-10 0H-116M-103 -12L-116 0L-103 12" stroke="#f7fafb" stroke-width="4" fill="none" stroke-dasharray="none"/>
+</g>
+<text x="442" y="310" font-size="27" font-weight="700" fill="#ffbe60">Retention and service</text>
+<text x="442" y="353" font-size="23" font-weight="400" fill="#f7fafb">Can anything escape</text>
+<text x="442" y="383" font-size="23" font-weight="400" fill="#f7fafb">or jam during assembly?</text>
+<path d="M600 415v30H600v25" stroke="#65859b" stroke-width="3" fill="none" stroke-dasharray="none"/>
+<rect x="800" y="145" width="360" height="270" rx="15" fill="#1b3850"/>
+<g transform="translate(980 214)">
+<rect x="-96" y="-45" width="94" height="13" rx="6" fill="#84c6ff"/>
+<rect x="0" y="-45" width="94" height="13" rx="6" fill="#84c6ff"/>
+<rect x="-86" y="-29" width="84" height="13" rx="6" fill="#84c6ff"/>
+<rect x="0" y="-29" width="84" height="13" rx="6" fill="#84c6ff"/>
+<rect x="-76" y="-13" width="74" height="13" rx="6" fill="#84c6ff"/>
+<rect x="0" y="-13" width="74" height="13" rx="6" fill="#84c6ff"/>
+<rect x="-66" y="3" width="64" height="13" rx="6" fill="#84c6ff"/>
+<rect x="0" y="3" width="64" height="13" rx="6" fill="#84c6ff"/>
+<rect x="-56" y="19" width="54" height="13" rx="6" fill="#84c6ff"/>
+<rect x="0" y="19" width="54" height="13" rx="6" fill="#84c6ff"/>
+<rect x="-46" y="35" width="44" height="13" rx="6" fill="#84c6ff"/>
+<rect x="0" y="35" width="44" height="13" rx="6" fill="#84c6ff"/>
+<path d="M-46 -54V-68M44 -54V-68M-46 -60H44" stroke="#f7fafb" stroke-width="2" fill="none" stroke-dasharray="none"/>
+</g>
+<text x="822" y="310" font-size="27" font-weight="700" fill="#84c6ff">Print and strength</text>
+<text x="822" y="353" font-size="23" font-weight="400" fill="#f7fafb">Will the slicer preserve</text>
+<text x="822" y="383" font-size="23" font-weight="400" fill="#f7fafb">the thinnest section?</text>
+<path d="M980 415v30H600v25" stroke="#65859b" stroke-width="3" fill="none" stroke-dasharray="none"/>
+<rect x="40" y="470" width="1120" height="112" rx="14" fill="#23485a"/>
+<text x="65" y="515" font-size="28" font-weight="700" fill="#f7fafb">Independent skeptic</text>
+<text x="65" y="554" font-size="23" font-weight="400" fill="#f7fafb">Try to break the best proposal. Compare it with the original and specify the smallest useful test.</text>
+</svg>
